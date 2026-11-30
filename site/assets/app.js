@@ -1,7 +1,7 @@
 /* DATACHAUSSETTES — l'application (une seule page, quatre écrans). */
 (function () {
 'use strict';
-const { PALETTE, recommander, nomCouleur, CRITERES, CATEGORIES, ENVIES } = window.IA;
+const { PALETTE, recommander, nomCouleur, CRITERES, CATEGORIES, ENVIES, HUMEURS, HARMONIES } = window.IA;
 const DATA = window.DATACHAUSSETTES;
 const HISTO = window.DATACHAUSSETTES_HISTO || [];
 
@@ -95,7 +95,7 @@ function ouvrirFiche(f, reco) {
   $('.contenu', fiche).innerHTML = `
     <div class="photo-fiche"><img src="${img(f.image, 900)}" alt="${esc(f.nom)}"></div>
     <div class="entete-fiche"><div class="marque-pays">${esc(f.marque)} · ${esc(f.pays)} · ${prix(f)}</div><h2 class="titre">${esc(f.nom)}</h2></div>
-    ${reco ? `<div class="raison"><b>${esc(reco.regle)}</b>${esc(reco.pourquoi)}</div>` : ''}
+    ${reco ? `<div class="raison">${reco.cercle ? roue(reco.cercle, 84) : ''}<div><b>${esc(reco.regle)}</b>${esc(reco.pourquoi)}</div></div>` : ''}
     ${f.originalite != null ? `<div class="note-grande"><b>${f.originalite}</b><div><span class="badge ${esc(f.categorie)}">${esc(f.categorie)}</span><small>${lecture}</small></div></div>` : ''}
     <div class="etiquette">Couleurs lues par l'IA</div>
     <div class="palette-fiche">${a.palette.map((p) => `<span style="background:${p.hex};flex:${p.part}"></span>`).join('')}</div>
@@ -144,8 +144,35 @@ function silhouette(t, active, mini) {
   </svg>`;
 }
 
+
+/* ---------- Cercle chromatique des peintres ---------- */
+const CERCLE = ['#d0202b', '#e4482a', '#ec6a1e', '#f29a1f', '#f3c623', '#9bbf2a', '#2f8a4c', '#1f8a8a', '#2456c9', '#4b3fa0', '#6b3fa0', '#a02f6e'];
+function roue(info, taille = 110) {
+  const R = 50, r = 34, c = 60;
+  const pt = (angle, rayon) => { const t = (angle - 90) * Math.PI / 180; return [c + rayon * Math.cos(t), c + rayon * Math.sin(t)]; };
+  const arc = (i) => {
+    const a0 = i * 30 - 15, a1 = a0 + 30;
+    const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [x2, y2] = pt(a1, r), [x3, y3] = pt(a0, r);
+    return `<path d="M${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r} ${r} 0 0 0 ${x3} ${y3}Z" fill="${CERCLE[i]}"/>`;
+  };
+  let marques = '';
+  if (info) {
+    const avec = info.tenue.find((p) => p.piece === info.avec);
+    if (avec && info.chaussette != null) {
+      const [x0, y0] = pt(avec.cercle, r - 4), [x1, y1] = pt(info.chaussette, r - 4);
+      marques += `<path d="M${x0} ${y0}L${c} ${c}L${x1} ${y1}" fill="none" stroke="#181b19" stroke-width="1.4"/>`;
+    }
+    info.tenue.forEach((p) => { const [x, y] = pt(p.cercle, R + 6); marques += `<circle cx="${x}" cy="${y}" r="4.5" fill="${p.hex}" stroke="#181b19" stroke-width="1.2"/>`; });
+    if (info.chaussette != null) {
+      const [x, y] = pt(info.chaussette, R + 6);
+      marques += `<circle cx="${x}" cy="${y}" r="7" fill="${info.chaussetteHex}" stroke="#e0301e" stroke-width="2.4"/>`;
+    }
+  }
+  return `<svg class="roue" viewBox="-6 -6 132 132" width="${taille}" height="${taille}" role="img" aria-label="Cercle chromatique">${CERCLE.map((_, i) => arc(i)).join('')}<circle cx="${c}" cy="${c}" r="${r - 1}" fill="var(--fond-roue, #f7f6f2)"/>${marques}</svg>`;
+}
+
 /* ---------- Écran 1 : Décris ton outfit ---------- */
-const tenue = Object.assign({ haut: '#e6dcc6', bas: '#1b2547', chaussures: '#16171a', envie: 'equilibree', motifs: false, hauteur: '', budget: 0 }, stocker.lire('datachaussettes-tenue', {}));
+const tenue = Object.assign({ haut: '#e6dcc6', bas: '#1b2547', chaussures: '#16171a', envie: 'equilibree', humeur: '', motifs: false, hauteur: '', budget: 0 }, stocker.lire('datachaussettes-tenue', {}));
 let partie = 'haut';
 let propositions = [];
 
@@ -159,7 +186,7 @@ function majAtelier() {
     $('b', b).textContent = nomCouleur(tenue[p]);
   });
   $$('#nuancier .pastille').forEach((b) => b.setAttribute('aria-pressed', b.dataset.hex === tenue[partie]));
-  stocker.ecrire('datachaussettes-tenue', { haut: tenue.haut, bas: tenue.bas, chaussures: tenue.chaussures, envie: tenue.envie });
+  stocker.ecrire('datachaussettes-tenue', { haut: tenue.haut, bas: tenue.bas, chaussures: tenue.chaussures, envie: tenue.envie, humeur: tenue.humeur });
 }
 function choisirPartie(p) {
   partie = p;
@@ -179,6 +206,12 @@ function initAtelier() {
     b.setAttribute('aria-pressed', b.dataset.envie === tenue.envie);
     b.addEventListener('click', () => { tenue.envie = b.dataset.envie; $$('#envie button').forEach((x) => x.setAttribute('aria-pressed', x === b)); majAtelier(); });
   });
+  const zh = $('#humeur');
+  [['', 'Peu importe'], ...Object.entries(HUMEURS).map(([k, v]) => [k, v.nom])].forEach(([k, nom]) => {
+    const b = h(`<button data-humeur="${k}" aria-pressed="${tenue.humeur === k}">${esc(nom)}</button>`);
+    b.addEventListener('click', () => { tenue.humeur = k; $$('button', zh).forEach((x) => x.setAttribute('aria-pressed', x === b)); majAtelier(); });
+    zh.append(b);
+  });
   $('#motifs').addEventListener('change', (e) => { tenue.motifs = e.target.checked; });
   $$('#hauteur button').forEach((b) => b.addEventListener('click', () => { tenue.hauteur = b.dataset.v; $$('#hauteur button').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
   $('#budget').addEventListener('input', (e) => { const v = Number(e.target.value); tenue.budget = v >= 60 ? 0 : v; $('#budget-val').textContent = tenue.budget ? `${tenue.budget} € max` : 'sans limite'; });
@@ -196,7 +229,7 @@ function lancer() {
   if (!propositions.length) c.append(h('<p class="vide">Aucune paire ne correspond. Élargis le budget ou la hauteur dans « Plus d\'options ».</p>'));
   propositions.forEach((r, i) => c.append(carteReco(r, i + 1)));
   $('#points').innerHTML = propositions.map(() => '<i></i>').join('');
-  $('#resume').textContent = `${ENVIES[tenue.envie].nom} · ${nomCouleur(tenue.haut)}, ${nomCouleur(tenue.bas)}, ${nomCouleur(tenue.chaussures)}`;
+  $('#resume').textContent = `${ENVIES[tenue.envie].nom}${tenue.humeur ? ' · ' + HUMEURS[tenue.humeur].nom.toLowerCase() : ''} · ${nomCouleur(tenue.haut)}, ${nomCouleur(tenue.bas)}, ${nomCouleur(tenue.chaussures)}`;
   c.scrollLeft = 0;
   afficherResultats(true);
   suivreCarrousel(true);
@@ -211,8 +244,8 @@ function suivreCarrousel(force) {
   indexActif = Math.max(0, Math.min(i, cartes.length - 1));
   const r = propositions[indexActif];
   $$('#points i').forEach((p, k) => p.classList.toggle('actif', k === indexActif));
-  $('#mini-scene').innerHTML = silhouette({ ...tenue, chaussette: r.fiche.analyse.palette[0].hex }, null, true) +
-    `<p><b>${String(indexActif + 1).padStart(2, '0')} · ${esc(r.regle)}</b>${esc(r.fiche.nom)}</p>`;
+  $('#mini-scene').innerHTML = silhouette({ ...tenue, chaussette: r.fiche.analyse.palette[0].hex }, null, true) + roue(r.cercle, 100) +
+    `<p><b>${String(indexActif + 1).padStart(2, '0')} · ${esc(r.regle)}</b>${esc(r.fiche.marque)}</p>`;
 }
 async function partager() {
   const lien = `${location.origin}${location.pathname}#tenue=${[tenue.haut, tenue.bas, tenue.chaussures].map((x) => x.slice(1)).join('-')}-${tenue.envie}`;
@@ -308,6 +341,9 @@ function rendreMethode() {
     const n = actives.filter((f) => f.originalite >= c.min && f.originalite < max).length;
     return `<div><b>${c.nom}</b><span>${c.min} à ${max - 1} · ${n} paires</span><p>${c.texte}</p></div>`;
   }).join('');
+  $('#m-roue').innerHTML = roue(null, 180) + '<p>Le cercle des peintres : le rouge fait face au vert, le bleu à l\'orange, le jaune au violet. Les teintes chaudes vont du rouge au jaune-vert, les froides du vert au violet.</p>';
+  $('#m-harmonies').innerHTML = HARMONIES.map((x) => `<div><b>${esc(x.nom)}</b>${esc(x.idee)}</div>`).join('');
+  $('#m-humeurs').innerHTML = Object.values(HUMEURS).map((x) => `<div><b>${esc(x.nom)}</b>${esc(x.texte.charAt(0).toUpperCase() + x.texte.slice(1))}</div>`).join('');
   $('#m-histo').innerHTML = HISTO.slice().reverse().map((x) => `<tr><td>${dateFr(x.date)}</td><td>${x.total}</td><td>+${x.nouvelles}</td><td>−${x.retirees}</td></tr>`).join('');
 }
 

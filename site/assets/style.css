@@ -244,3 +244,17 @@ dl.infos dt { color: var(--gris); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .deux-boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
 .deux-boutons .bouton { margin: 0; }
+
+/* Cercle chromatique et théorie des couleurs */
+.roue { flex: none; display: block; }
+.mini-scene { --fond-roue: var(--sauge); height: 132px; gap: 14px; }
+.mini-scene p { max-width: 120px; font-size: 12px; }
+.fiche .raison { display: flex; gap: 12px; align-items: center; --fond-roue: var(--sauge-clair); }
+.roue-methode { display: flex; gap: 16px; align-items: center; margin: 16px 0; }
+.roue-methode p { font-size: 13px; color: #3c423f; }
+.harmonies, .humeurs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.harmonies div, .humeurs div { overflow-wrap: anywhere; hyphens: auto; }
+.harmonies div, .humeurs div { padding: 12px; background: var(--sauge-clair); font-size: 13px; }
+.harmonies b, .humeurs b { display: block; font-family: var(--titre); font-weight: 400; font-size: 19px; line-height: 1.05; text-transform: uppercase; margin-bottom: 4px; }
+.bloc-humeur .etiquette span { text-transform: none; letter-spacing: 0; font-family: var(--texte); }
+@media (max-width: 380px) { .harmonies, .humeurs { grid-template-columns: 1fr; } .roue-methode { flex-direction: column; align-items: flex-start; } }

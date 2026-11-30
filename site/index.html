@@ -60,6 +60,10 @@
             <button data-envie="audacieuse" aria-pressed="false">Audacieuse</button>
           </div>
         </div>
+        <div class="bloc-humeur">
+          <div class="etiquette">Ton humeur <span>facultatif</span></div>
+          <div class="puces defile" id="humeur"></div>
+        </div>
         <details class="plus-options">
           <summary>Plus d'options</summary>
           <label class="interrupteur"><input type="checkbox" id="motifs"><span></span> Ma tenue a déjà des motifs</label>
@@ -112,7 +116,7 @@
         <ol class="etapes">
           <li><b>Collecte</b>Chaque lundi, un robot lit le catalogue public de chaque marque et crée une fiche par paire : prix, matière, hauteur, motif, lien.</li>
           <li><b>Analyse</b>L'IA regarde chaque photo, ignore le fond, isole la chaussette, en extrait les couleurs et mesure contraste, intensité et motif.</li>
-          <li><b>Conseil</b>Elle confronte ta tenue à chaque paire selon cinq règles de mode, tient compte de ton envie d'audace et t'explique son choix.</li>
+          <li><b>Conseil</b>Elle place ta tenue et chaque paire sur le cercle chromatique, cherche les harmonies qui fonctionnent, tient compte de ton audace et de ton humeur, et t'explique son choix.</li>
         </ol>
       </div>
 
@@ -121,14 +125,13 @@
       <div class="criteres" id="m-criteres"></div>
       <div class="cats" id="m-cats"></div>
 
-      <h2 class="titre moyen">Cinq règles de mode</h2>
-      <div class="regles">
-        <div><b>Ton sur ton</b>La chaussette prolonge le pantalon : la jambe s'allonge.</div>
-        <div><b>Monochrome</b>Une seule famille de couleur, des épaules aux chevilles.</div>
-        <div><b>Couleurs pop</b>Un accent vif, en écho au haut ou en contraste avec le bas.</div>
-        <div><b>Match chaussures</b>La chaussette prolonge la chaussure : le pied se lit d'un bloc.</div>
-        <div><b>Motifs équilibrés</b>Un seul motif fort par silhouette.</div>
-      </div>
+      <h2 class="titre moyen">La théorie des couleurs</h2>
+      <p>L'IA ne cherche pas la chaussette « de la même couleur ». Elle place chaque couleur de ta tenue et de chaque paire sur le cercle chromatique des peintres, celui de Johannes Itten, enseigné au Bauhaus. Puis elle cherche l'accord qui fonctionne : opposition, voisinage, contraste de température, de clarté ou d'intensité.</p>
+      <div class="roue-methode" id="m-roue"></div>
+      <div class="harmonies" id="m-harmonies"></div>
+      <h2 class="titre moyen">Psychologie des couleurs</h2>
+      <p>Si tu indiques ton humeur, l'IA privilégie les couleurs qui l'expriment.</p>
+      <div class="humeurs" id="m-humeurs"></div>
 
       <h2 class="titre moyen">Le dataset</h2>
       <p><b id="m-total"></b> paires en vente, vérifiées le <b id="m-maj"></b>. Une paire retirée de la vente reste huit semaines dans l'historique.</p>

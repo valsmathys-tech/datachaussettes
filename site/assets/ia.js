@@ -370,100 +370,206 @@ function noterCollection(fiches) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Recommandation à partir d'une tenue                                 */
+/* Théorie des couleurs                                                */
 /* ------------------------------------------------------------------ */
 
+/* Le cercle chromatique utilisé est celui des peintres et de la mode
+ * (rouge, jaune, bleu, d'après Johannes Itten), et non celui des écrans.
+ * Sur ce cercle, le rouge s'oppose au vert, le bleu à l'orange, le jaune au violet. */
+function teinteEcran([r, g, b]) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (!d) return 0;
+  let t;
+  if (max === r) t = ((g - b) / d) % 6;
+  else if (max === g) t = (b - r) / d + 2;
+  else t = (r - g) / d + 4;
+  return (t * 60 + 360) % 360;
+}
+function versCercleDesPeintres(t) {
+  // correspondance par morceaux entre le cercle des écrans (RVB) et celui des peintres (RJB)
+  const pts = [[0, 0], [60, 120], [120, 180], [240, 240], [300, 300], [360, 360]];
+  for (let i = 1; i < pts.length; i++) {
+    const [a0, b0] = pts[i - 1], [a1, b1] = pts[i];
+    if (t <= a1) return b0 + ((t - a0) / (a1 - a0)) * (b1 - b0);
+  }
+  return t;
+}
+
+/* Lecture complète d'une couleur : place sur le cercle, intensité, clarté, température. */
+function lireCouleur(hex) {
+  const rgb = hexVersRgb(hex);
+  const { s, v } = saturationLuminosite(rgb);
+  const L = rgbVersLab(rgb)[0];
+  const cercle = versCercleDesPeintres(teinteEcran(rgb));
+  const lab = rgbVersLab(rgb);
+  const chroma = Math.hypot(lab[1], lab[2]);
+  const nom = nomCouleur(hex);
+  const neutre = ['noir', 'anthracite', 'gris', 'blanc', 'écru'].includes(nom) || chroma < 14 || v < 0.2;
+  const chaude = !neutre && (cercle >= 330 || cercle < 150);
+  return { hex, nom, cercle, saturation: s, clarte: L, neutre, chaude, vive: !neutre && s > 0.5 && v > 0.4 };
+}
+function ecartAngle(a, b) { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+const vers = (d, cible, tolerance) => Math.max(0, 1 - Math.abs(d - cible) / tolerance);
+
+/* Les harmonies (de la plus sage à la plus audacieuse). */
+const HARMONIES = [
+  { cle: 'prolongement', nom: 'Prolongement', idee: 'La chaussette prolonge la chaussure ou le pantalon : la ligne de la jambe reste continue.' },
+  { cle: 'clair_obscur', nom: 'Clair-obscur', idee: 'Une chaussette neutre très claire sur un bas foncé, ou l\'inverse : un contraste graphique, sans couleur.' },
+  { cle: 'analogue', nom: 'Camaïeu analogue', idee: 'Deux couleurs voisines sur le cercle chromatique : un accord riche et doux.' },
+  { cle: 'rappel', nom: 'Rappel de couleur', idee: 'Le motif de la chaussette reprend une couleur du haut : la tenue se répond de haut en bas.' },
+  { cle: 'quantite', nom: 'Point de couleur', idee: 'Sur une tenue neutre, une petite surface de couleur intense suffit à tout éclairer (contraste de quantité).' },
+  { cle: 'qualite', nom: 'Contraste de qualité', idee: 'Une couleur saturée face à des tons sourds : l\'œil va droit au détail.' },
+  { cle: 'chaud_froid', nom: 'Chaud-froid', idee: 'Une note chaude contre une note froide : la tenue gagne en relief.' },
+  { cle: 'adjacentes', nom: 'Complémentaires adjacentes', idee: 'Les deux voisines de la couleur opposée : la force du contraste, en plus nuancé.' },
+  { cle: 'triade', nom: 'Triade', idee: 'Deux couleurs à un tiers de tour l\'une de l\'autre : un accord franc et équilibré.' },
+  { cle: 'complementaire', nom: 'Complémentaires', idee: 'Deux couleurs opposées sur le cercle : chacune rend l\'autre plus intense. Le contraste le plus fort.' },
+];
+const NOMS_HARMONIES = Object.fromEntries(HARMONIES.map((x) => [x.cle, x.nom]));
+
+/* L'audace choisie change le poids de chaque harmonie. */
 const ENVIES = {
-  discrete: { nom: 'Discrète', min: 0, max: 45 },
-  equilibree: { nom: 'Équilibrée', min: 35, max: 75 },
-  audacieuse: { nom: 'Audacieuse', min: 70, max: 100 },
+  discrete: { nom: 'Discrète', min: 0, max: 45,
+    poids: { prolongement: 1, clair_obscur: 0.95, analogue: 0.9, rappel: 0.85, quantite: 0.5, qualite: 0.55, chaud_froid: 0.45, adjacentes: 0.55, triade: 0.35, complementaire: 0.4 } },
+  equilibree: { nom: 'Équilibrée', min: 35, max: 75,
+    poids: { prolongement: 0.5, clair_obscur: 0.75, analogue: 0.9, rappel: 0.95, quantite: 0.9, qualite: 0.85, chaud_froid: 0.85, adjacentes: 0.95, triade: 0.75, complementaire: 0.85 } },
+  audacieuse: { nom: 'Audacieuse', min: 70, max: 100,
+    poids: { prolongement: 0.25, clair_obscur: 0.5, analogue: 0.6, rappel: 0.75, quantite: 0.95, qualite: 0.85, chaud_froid: 0.9, adjacentes: 0.9, triade: 0.95, complementaire: 1 } },
+};
+
+/* Psychologie des couleurs : ce que chaque famille évoque. */
+const HUMEURS = {
+  calme: { nom: 'Calme', texte: 'le calme et la confiance', test: (c) => !c.neutre && c.saturation > 0.3 && c.cercle >= 190 && c.cercle < 265 },
+  joyeux: { nom: 'Joyeux', texte: 'l\'optimisme et la bonne humeur', test: (c) => !c.neutre && c.saturation > 0.45 && c.clarte > 55 && c.cercle >= 55 && c.cercle < 140 },
+  energique: { nom: 'Énergique', texte: 'l\'énergie et l\'assurance', test: (c) => !c.neutre && (c.cercle >= 340 || c.cercle < 55) && c.saturation > 0.5 && c.clarte > 35 },
+  elegant: { nom: 'Élégant', texte: 'la retenue et l\'élégance', test: (c) => (c.neutre && c.clarte < 45) || (!c.neutre && c.clarte < 32) },
+  doux: { nom: 'Doux', texte: 'la douceur et la tendresse', test: (c) => !c.neutre && c.clarte > 68 && c.saturation < 0.55 },
+  creatif: { nom: 'Créatif', texte: 'l\'imagination et la singularité', test: (c, f) => (!c.neutre && c.saturation > 0.3 && c.cercle >= 265 && c.cercle < 340) || (f && f.analyse.nb_couleurs >= 4 && f.analyse.saturation > 0.35) },
+  naturel: { nom: 'Naturel', texte: 'l\'équilibre et l\'authenticité', test: (c) => !c.neutre && ((c.cercle >= 140 && c.cercle < 190) || (c.cercle >= 20 && c.cercle < 80 && c.clarte < 60)) },
 };
 
 const le = (nom) => (/^[aeiouyéèêh]/i.test(nom) ? `l'${nom}` : `le ${nom}`);
+const au = (nom) => (/^[aeiouyéèêh]/i.test(nom) ? `à l'${nom}` : `au ${nom}`);
 const maj = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const proche = (d, parfait, limite) => (d <= parfait ? 1 : d >= limite ? 0 : 1 - (d - parfait) / (limite - parfait));
+const PIECES = { haut: 'ton haut', bas: 'ton bas', chaussures: 'tes chaussures' };
+
+/* Les couleurs d'une chaussette : la principale, et l'accent coloré le plus présent. */
+function couleursChaussette(f) {
+  const lues = f.analyse.palette.map((p) => ({ ...lireCouleur(p.hex), part: p.part }));
+  const principale = lues[0];
+  const accent = lues.filter((c) => !c.neutre && c.part >= 0.1).sort((a, b) => b.saturation * b.part - a.saturation * a.part)[0] || null;
+  return { lues, principale, accent };
+}
 
 /**
- * tenue = { haut: '#hex', bas: '#hex', chaussures: '#hex',
- *           envie: 'discrete' | 'equilibree' | 'audacieuse',
- *           motifs: true si la tenue a déjà des motifs,
- *           hauteur: optionnel, budget: optionnel (nombre) }
+ * tenue = { haut, bas, chaussures : '#hex',
+ *           envie : 'discrete' | 'equilibree' | 'audacieuse',
+ *           humeur : clé de HUMEURS ou vide,
+ *           motifs : true si la tenue a déjà des motifs,
+ *           hauteur, budget : filtres facultatifs }
  */
 function recommander(fiches, tenue, nombre = 6) {
   const envie = ENVIES[tenue.envie] || ENVIES.equilibree;
-  const nh = nomCouleur(tenue.haut), nb = nomCouleur(tenue.bas), nc = nomCouleur(tenue.chaussures);
-  const tenueMono = ecart(tenue.haut, tenue.bas) < 25;
+  const humeur = HUMEURS[tenue.humeur] || null;
+  const pieces = ['haut', 'bas', 'chaussures'].map((p) => ({ piece: p, ...lireCouleur(tenue[p]) }));
+  const colorees = pieces.filter((p) => !p.neutre);
+  // La pièce de référence : la plus colorée de la tenue (souvent le haut).
+  const ancre = colorees.sort((a, b) => b.saturation - a.saturation)[0] || null;
+  const bas = pieces[1], chaussures = pieces[2], haut = pieces[0];
+  const tenueNeutre = !ancre;
+  const tenueSourde = colorees.length > 0 && colorees.every((p) => p.saturation < 0.4);
 
   const candidats = fiches.filter((f) => f.disponible !== false && f.analyse && f.analyse.palette.length &&
     (!tenue.hauteur || f.hauteur === tenue.hauteur) &&
     (!tenue.budget || f.prix == null || f.prix <= tenue.budget));
 
   const resultats = candidats.map((f) => {
-    const principale = f.analyse.palette[0].hex;
-    const couleurs = f.analyse.palette.map((p) => p.hex);
-    const plusProche = (hex) => Math.min(...couleurs.map((c) => ecart(c, hex)));
+    const { lues, principale, accent } = couleursChaussette(f);
     const unie = !f.motif && f.analyse.complexite < 0.3 && f.analyse.nb_couleurs <= 2;
-    const nf = nomCouleur(principale);
-    const regles = [];
+    const c = accent || principale; // la couleur qui « parle » sur cette chaussette
+    const pistes = [];
+    const ajouter = (cle, score, pourquoi, avec) => { if (score > 0.05) pistes.push({ cle, score, pourquoi, avec }); };
 
-    // 1. Ton sur ton : la chaussette prolonge le pantalon.
-    regles.push({ regle: 'Ton sur ton', score: proche(ecart(principale, tenue.bas), 10, 32) * (unie ? 1 : 0.6),
-      pourquoi: `${maj(le(nf))} prolonge ${le(nb)} de ton bas : la jambe s'allonge.` });
+    // 1. Prolongement : même couleur que les chaussures ou que le bas (classique, discret).
+    const dC = ecart(principale.hex, chaussures.hex), dB = ecart(principale.hex, bas.hex);
+    if (dC <= dB) ajouter('prolongement', proche(dC, 10, 26) * (unie ? 1 : 0.6), `Dans le ton de tes chaussures : le pied se lit d'un seul bloc, la silhouette s'allonge.`, chaussures);
+    else ajouter('prolongement', proche(dB, 10, 26) * (unie ? 1 : 0.6), `Dans le ton de ton bas : la ligne de la jambe continue sans rupture jusqu'à la chaussure.`, bas);
 
-    // 2. Monochrome : toute la silhouette dans une même famille.
-    if (tenueMono) regles.push({ regle: 'Monochrome', score: proche(ecart(principale, tenue.haut), 12, 35) * proche(ecart(principale, tenue.bas), 12, 35),
-      pourquoi: `Tout en ${nh}, des épaules aux chevilles : une silhouette d'un seul trait.` });
-
-    // 3. Couleurs pop : un accent vif, en écho au haut ou en contraste avec le bas.
-    const vives = couleurs.filter((c) => !estNeutre(c));
-    if (vives.length && f.analyse.saturation > 0.3) {
-      let echo = 0, couleurEcho = null;
-      if (!estNeutre(tenue.haut)) for (const c of vives) {
-        const e = proche(ecart(c, tenue.haut), 12, 35);
-        if (e > echo) { echo = e; couleurEcho = c; }
-      }
-      const contraste = !estNeutre(principale) ? proche(100 - ecart(principale, tenue.bas), 50, 85) * 0.85 : 0;
-      if (echo || contraste) regles.push({ regle: 'Couleurs pop', score: Math.max(echo, contraste),
-        pourquoi: echo >= contraste
-          ? `${maj(le(nomCouleur(couleurEcho)))} de ton haut revient à la cheville : un écho qui tient la tenue.`
-          : `Un éclat de ${nf} contre ${le(nb)} de ton bas : le détail qu'on remarque.` });
+    // 2. Clair-obscur : une chaussette neutre qui tranche en clarté avec le bas.
+    if (principale.neutre) {
+      const dL = Math.abs(principale.clarte - bas.clarte);
+      ajouter('clair_obscur', vers(Math.min(dL, 70), 70, 45) * (unie ? 1 : 0.8),
+        `${maj(le(principale.nom))} contre ${le(bas.nom)} de ton bas : un clair-obscur net, presque graphique, sans ajouter de couleur.`, bas);
     }
 
-    // 4. Match chaussures : la chaussette prolonge la chaussure.
-    regles.push({ regle: 'Match chaussures', score: proche(plusProche(tenue.chaussures), 10, 30),
-      pourquoi: `${maj(le(nc))} répond à celui de tes chaussures : le pied se lit d'un seul bloc.` });
+    if (!c.neutre) {
+      if (ancre) {
+        const d = ecartAngle(c.cercle, ancre.cercle);
+        const quoi = PIECES[ancre.piece];
+        // 3. Harmonies du cercle chromatique, mesurées depuis la pièce la plus colorée.
+        ajouter('complementaire', vers(d, 180, 28), `${maj(le(c.nom))} et ${le(ancre.nom)} de ${quoi} sont opposés sur le cercle chromatique : chacun rend l'autre plus intense.`, ancre);
+        ajouter('adjacentes', d < 165 ? vers(d, 150, 16) : 0, `${maj(le(c.nom))} est voisin de la couleur opposée ${au(ancre.nom)} de ${quoi} : la force du contraste, en plus nuancé.`, ancre);
+        ajouter('triade', vers(d, 120, 18), `${maj(le(c.nom))} et ${le(ancre.nom)} de ${quoi} sont à un tiers de tour sur le cercle chromatique : une triade, accord franc et équilibré.`, ancre);
+        ajouter('analogue', d >= 18 && d <= 55 ? 1 - Math.abs(d - 35) / 40 : 0, `${maj(le(c.nom))} et ${le(ancre.nom)} de ${quoi} sont voisins sur le cercle chromatique : un camaïeu riche, sans monotonie.`, ancre);
+        if (c.chaude !== ancre.chaude && d > 70)
+          ajouter('chaud_froid', 0.6 + 0.4 * Math.min(1, c.saturation),
+            `Une note ${c.chaude ? 'chaude' : 'froide'}, ${le(c.nom)}, contre ${le(ancre.nom)} ${ancre.chaude ? 'chaud' : 'froid'} de ${quoi} : le contraste chaud-froid donne du relief à la tenue.`, ancre);
+        // 4. Rappel : la couleur du haut revient dans le motif (pas en aplat).
+        if (!haut.neutre && !unie) {
+          const rappel = lues.slice(1).find((x) => !x.neutre && ecart(x.hex, haut.hex) < 22);
+          if (rappel && ecart(principale.hex, bas.hex) > 15)
+            ajouter('rappel', 0.9, `${maj(le(rappel.nom))} de ton haut revient dans le motif : la tenue se répond de haut en bas, sans rien répéter à l'identique.`, haut);
+        }
+      }
+      // 5. Point de couleur et contraste de qualité : une couleur intense sur une tenue neutre ou sourde.
+      if (tenueNeutre && c.vive) ajouter('quantite', 0.75 + 0.25 * c.saturation, `Ta tenue est neutre : une petite surface de ${c.nom} intense suffit à l'éclairer. C'est le contraste de quantité.`, null);
+      if (tenueSourde && c.vive) ajouter('qualite', 0.85, `Un ${c.nom} franc face aux tons sourds de ta tenue : l'œil va droit au détail.`, ancre);
+    }
 
-    // 5. Motifs équilibrés : un seul motif fort par silhouette.
-    if (!tenue.motifs && !unie) regles.push({ regle: 'Motifs équilibrés',
-      score: 0.55 + 0.45 * proche(plusProche(tenue.bas), 15, 45),
-      pourquoi: `Ta tenue est unie : ${f.motif ? `des ${f.motif === 'illustré' ? 'motifs illustrés' : f.motif} à la cheville apportent` : 'un jeu de couleurs à la cheville apporte'} du rythme sans surcharger.` });
-    if (tenue.motifs && unie) regles.push({ regle: 'Motifs équilibrés',
-      score: 0.5 + 0.5 * proche(plusProche(tenue.bas), 15, 45),
-      pourquoi: 'Ta tenue a déjà des motifs : une chaussette unie laisse respirer la silhouette.' });
-    if (tenue.motifs && !unie) regles.forEach((r) => { r.score *= 0.6; });
+    // Ce que l'IA évite : copier le bas en plus clair ou en plus foncé, sauf si on veut rester discret.
+    let malus = 1;
+    if (tenue.envie !== 'discrete' && !principale.neutre && !bas.neutre && ecartAngle(principale.cercle, bas.cercle) < 15 && unie) malus *= 0.55;
+    if (tenue.envie !== 'discrete' && ancre && !c.neutre && ecartAngle(c.cercle, ancre.cercle) < 15 && unie) malus *= 0.7;
+    // Équilibre des motifs : un seul motif fort par silhouette.
+    if (tenue.motifs && !unie) malus *= 0.6;
+    if (!tenue.motifs && !unie && tenue.envie !== 'discrete') malus *= 1.06;
 
-    regles.sort((a, b) => b.score - a.score);
-    const meilleure = regles[0];
+    if (!pistes.length) return null;
+    pistes.forEach((p) => { p.total = p.score * envie.poids[p.cle]; });
+    pistes.sort((a, b) => b.total - a.total);
+    const meilleure = pistes[0];
+
     const o = f.originalite;
     const accord = o < envie.min ? Math.max(0, 1 - (envie.min - o) / 30) : o > envie.max ? Math.max(0, 1 - (o - envie.max) / 30) : 1;
-    const score = meilleure.score * 0.62 + accord * 0.38;
-    return { fiche: f, score, regle: meilleure.regle, pourquoi: meilleure.pourquoi };
-  });
+    let psy = 0, phrasePsy = '';
+    if (humeur) {
+      const touche = lues.find((x) => x.part >= 0.15 && humeur.test(x, f));
+      if (touche) { psy = 1; phrasePsy = ` Et ${le(touche.nom)} évoque ${humeur.texte}.`; }
+    }
+    const score = humeur
+      ? (meilleure.total * 0.5 + accord * 0.25 + psy * 0.25) * malus
+      : (meilleure.total * 0.62 + accord * 0.38) * malus;
+    return {
+      fiche: f, score, harmonie: meilleure.cle, regle: NOMS_HARMONIES[meilleure.cle],
+      pourquoi: meilleure.pourquoi + phrasePsy,
+      cercle: { chaussette: c.neutre ? null : c.cercle, chaussetteHex: c.hex, tenue: pieces.filter((p) => !p.neutre).map((p) => ({ piece: p.piece, cercle: p.cercle, hex: p.hex })), avec: meilleure.avec ? meilleure.avec.piece : null },
+    };
+  }).filter(Boolean);
 
   resultats.sort((a, b) => b.score - a.score);
-  // Variété : pas plus de 2 propositions par règle ni par marque.
+  // Variété : au plus deux propositions par harmonie et par marque.
   const choisis = [], parRegle = {}, parMarque = {};
   for (const r of resultats) {
     if (choisis.length >= nombre) break;
-    if ((parRegle[r.regle] || 0) >= 2 || (parMarque[r.fiche.marque] || 0) >= 2) continue;
+    if ((parRegle[r.harmonie] || 0) >= 2 || (parMarque[r.fiche.marque] || 0) >= 2) continue;
     choisis.push(r);
-    parRegle[r.regle] = (parRegle[r.regle] || 0) + 1;
+    parRegle[r.harmonie] = (parRegle[r.harmonie] || 0) + 1;
     parMarque[r.fiche.marque] = (parMarque[r.fiche.marque] || 0) + 1;
   }
-  return choisis.map((r) => ({ ...r, score: Math.round(r.score * 100) }));
+  return choisis.map((r) => ({ ...r, score: Math.min(100, Math.round(r.score * 100)) }));
 }
 
-const IA = { PALETTE, hexVersRgb, rgbVersHex, rgbVersLab, ecart, nomCouleur, estNeutre, estUneChaussette, lireFiche, analyserPhoto, CRITERES, scoresCriteres, noteBrute, CATEGORIES, categorie, noterCollection, ENVIES, recommander };
+const IA = { PALETTE, hexVersRgb, rgbVersHex, rgbVersLab, ecart, nomCouleur, estNeutre, estUneChaussette, lireFiche, analyserPhoto, CRITERES, scoresCriteres, noteBrute, CATEGORIES, categorie, noterCollection, ENVIES, HUMEURS, HARMONIES, lireCouleur, versCercleDesPeintres, teinteEcran, recommander };
 if (typeof module === 'object' && module.exports) module.exports = IA;
 else racine.IA = IA;
 })(typeof window !== 'undefined' ? window : globalThis);
