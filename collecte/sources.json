@@ -1,0 +1,52 @@
+[
+  {
+    "id": "bonnemaison",
+    "marque": "Bonne Maison",
+    "domaine": "bonnemaison.fr",
+    "pays": "France",
+    "devise": "EUR"
+  },
+  {
+    "id": "archiduchesse",
+    "marque": "Archiduchesse",
+    "domaine": "www.archiduchesse.com",
+    "pays": "France",
+    "devise": "EUR"
+  },
+  {
+    "id": "royalties",
+    "marque": "Royalties",
+    "domaine": "www.royalties-paris.com",
+    "pays": "France",
+    "devise": "EUR",
+    "que_des_chaussettes": true
+  },
+  {
+    "id": "slipfrancais",
+    "marque": "Le Slip Français",
+    "domaine": "www.leslipfrancais.fr",
+    "pays": "France",
+    "devise": "EUR"
+  },
+  {
+    "id": "corgi",
+    "marque": "Corgi",
+    "domaine": "www.corgisocks.com",
+    "pays": "Royaume-Uni",
+    "devise": "GBP"
+  },
+  {
+    "id": "stance",
+    "marque": "Stance",
+    "domaine": "www.stance.com",
+    "pays": "États-Unis",
+    "devise": "USD"
+  },
+  {
+    "id": "sockittome",
+    "marque": "Sock It To Me",
+    "domaine": "www.sockittome.com",
+    "pays": "États-Unis",
+    "devise": "USD"
+  }
+]

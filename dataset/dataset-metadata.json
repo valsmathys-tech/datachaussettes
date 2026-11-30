@@ -1,0 +1,6 @@
+{
+  "title": "Datachaussettes - catalogue de chaussettes et note d'originalite",
+  "id": "mathysvals/datachaussettes",
+  "licenses": [{ "name": "CC-BY-NC-SA-4.0" }],
+  "description": "Fiches produits de chaussettes vendues par 7 marques (France, Royaume-Uni, Etats-Unis), mises a jour chaque semaine par un robot. Chaque ligne : marque, prix, matiere, hauteur, motif, lien vers la boutique, couleurs dominantes lues sur la photo, 8 mesures visuelles et une note d'originalite de 0 a 100. Les photos restent la propriete des marques et ne sont pas incluses : seule leur adresse est fournie."
+}

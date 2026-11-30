@@ -1,0 +1,13 @@
+{
+  "name": "datachaussettes",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Datachaussettes : l'IA qui choisit tes chaussettes. Dataset auto-alimenté, note d'originalité et recommandation par tenue.",
+  "scripts": {
+    "collecte": "node collecte/collecter.mjs",
+    "site": "npx --yes serve site -l 4321"
+  },
+  "dependencies": {
+    "sharp": "^0.33.5"
+  }
+}
