@@ -1,6 +1,9 @@
+/* DATACHAUSSETTES — l'application (une seule page, quatre écrans). */
 (function () {
 'use strict';
 const { PALETTE, recommander, nomCouleur, CRITERES, CATEGORIES, ENVIES } = window.IA;
+const DATA = window.DATACHAUSSETTES;
+const HISTO = window.DATACHAUSSETTES_HISTO || [];
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -8,232 +11,349 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const img = (src, w = 500) => `${src}?width=${w}`;
 const prix = (f) => (f.prix == null ? '' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: f.devise || 'EUR' }).format(f.prix));
-const dateFr = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const dateFr = (iso, court) => new Date(iso).toLocaleDateString('fr-FR', court ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'long', year: 'numeric' });
+const stocker = { lire(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ecrire(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
-/* ---------- Favoris (la « bibliothèque ») ---------- */
-const CLE = 'datachaussettes-favoris';
-let favoris = new Set();
-try { favoris = new Set(JSON.parse(localStorage.getItem(CLE) || '[]')); } catch {}
-function basculerFavori(id) {
-  favoris.has(id) ? favoris.delete(id) : favoris.add(id);
-  try { localStorage.setItem(CLE, JSON.stringify([...favoris])); } catch {}
-  $$(`.coeur[data-id="${CSS.escape(id)}"]`).forEach((b) => b.setAttribute('aria-pressed', favoris.has(id)));
-  majCompteur();
-  document.dispatchEvent(new CustomEvent('favoris'));
+if (!DATA) { document.body.prepend(h('<p style="padding:24px">Le dataset n\'a pas pu être chargé.</p>')); return; }
+const actives = DATA.chaussettes.filter((f) => f.disponible);
+const parId = new Map(DATA.chaussettes.map((f) => [f.id, f]));
+
+/* ---------- Petits messages ---------- */
+let minuteur;
+function toast(texte) {
+  const t = $('#toast');
+  t.textContent = texte; t.hidden = false;
+  clearTimeout(minuteur); minuteur = setTimeout(() => { t.hidden = true; }, 2200);
 }
-function majCompteur() { const c = $('#compteur-fav'); if (c) c.textContent = favoris.size; }
 
-const COEUR = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.8 0 6 3.8 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg>';
+/* ---------- Bibliothèque (favoris, gardés sur l'appareil) ---------- */
+let favoris = new Set(stocker.lire('datachaussettes-favoris', []));
+const COEUR = '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.3-8.8-8.6C1.8 8.1 3.9 4.6 7.4 4.6c1.9 0 3.3 1.1 4.6 2.8 1.3-1.7 2.7-2.8 4.6-2.8 3.5 0 5.6 3.5 4.2 6.8C19 15.7 12 20 12 20z"/></svg>';
+function basculerFavori(id, bouton) {
+  const ajout = !favoris.has(id);
+  ajout ? favoris.add(id) : favoris.delete(id);
+  stocker.ecrire('datachaussettes-favoris', [...favoris]);
+  $$(`.coeur[data-id="${CSS.escape(id)}"]`).forEach((b) => b.setAttribute('aria-pressed', favoris.has(id)));
+  if (bouton) { bouton.classList.remove('pop'); void bouton.offsetWidth; bouton.classList.add('pop'); }
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+  toast(ajout ? 'Ajoutée à ta bibliothèque' : 'Retirée de ta bibliothèque');
+  majCompteur();
+  if (ecranActuel === 'bibliotheque') rendreBibliotheque();
+}
+function majCompteur() { const c = $('#compteur-fav'); c.textContent = favoris.size; c.hidden = !favoris.size; }
 
-/* ---------- Carte ---------- */
-function carte(f, { rang, regle, pourquoi } = {}) {
-  const el = h(`
-    <article class="carte ${f.disponible ? '' : 'retiree'}">
-      <div class="photo" role="button" tabindex="0" aria-label="Voir la fiche de ${esc(f.nom)}">
-        <img loading="lazy" src="${img(f.image, 400)}" alt="${esc(f.nom)}, ${esc(f.marque)}">
-        ${rang ? `<span class="rang">${String(rang).padStart(2, '0')}</span>` : ''}
-      </div>
-      <button class="coeur" data-id="${esc(f.id)}" aria-pressed="${favoris.has(f.id)}" aria-label="Enregistrer dans ma bibliothèque">${COEUR}</button>
-      ${regle ? `<div class="regle">${esc(regle)}</div><p class="pourquoi">${esc(pourquoi)}</p>` : ''}
-      <div class="meta"><span><span class="nom">${esc(f.nom)}</span><br><span class="marque">${esc(f.marque)}</span></span><span>${prix(f)}</span></div>
-      ${f.originalite != null ? `<div class="jauge"><span class="badge ${esc(f.categorie)}">${esc(f.categorie)}</span><span class="barre"><i style="width:${f.originalite}%"></i></span><span>${f.originalite}</span></div>` : '<div class="jauge">Plus en vente</div>'}
-      <div class="liens"><button class="voir">Voir la fiche</button>${f.disponible ? `<a href="${esc(f.lien)}" target="_blank" rel="noopener">Chez ${esc(f.marque)} ↗</a>` : ''}</div>
-    </article>`);
-  const ouvrir = () => ouvrirFiche(f, pourquoi && { regle, pourquoi });
+/* ---------- Cartes ---------- */
+function bandeau(f) {
+  return f.originalite != null
+    ? `<div class="jauge"><span class="badge ${esc(f.categorie)}">${esc(f.categorie)}</span><span class="barre"><i style="width:${f.originalite}%"></i></span><span>${f.originalite}</span></div>`
+    : '<div class="jauge">Plus en vente</div>';
+}
+function coeur(f) { return `<button class="coeur" data-id="${esc(f.id)}" aria-pressed="${favoris.has(f.id)}" aria-label="Garder dans ma bibliothèque">${COEUR}</button>`; }
+function brancher(el, f, reco) {
+  const ouvrir = () => ouvrirFiche(f, reco);
   $('.photo', el).addEventListener('click', ouvrir);
-  $('.photo', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') ouvrir(); });
-  $('.voir', el).addEventListener('click', ouvrir);
-  $('.coeur', el).addEventListener('click', () => basculerFavori(f.id));
+  $$('.ouvrir', el).forEach((b) => b.addEventListener('click', ouvrir));
+  $('.coeur', el).addEventListener('click', (e) => { e.stopPropagation(); basculerFavori(f.id, e.currentTarget); });
   return el;
 }
-
-/* ---------- Fiche produit ---------- */
-function ouvrirFiche(f, reco) {
-  let d = $('dialog.fiche');
-  if (!d) {
-    d = h('<dialog class="fiche"><button class="fermer" aria-label="Fermer">×</button><div class="contenu"></div></dialog>');
-    document.body.append(d);
-    $('.fermer', d).addEventListener('click', () => d.close());
-    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-  }
-  const a = f.analyse;
-  const crit = f.criteres || {};
-  $('.contenu', d).innerHTML = `
-    <div class="fiche-corps">
-      <div class="photo"><img src="${img(f.image, 900)}" alt="${esc(f.nom)}"></div>
-      <div class="infos">
-        <div class="mono">${esc(f.marque)} · ${esc(f.pays)}</div>
-        <h2 class="titre">${esc(f.nom)}</h2>
-        ${reco ? `<p><span class="mono" style="color:var(--rouge)">${esc(reco.regle)}</span><br>${esc(reco.pourquoi)}</p>` : ''}
-        ${f.originalite != null ? `<div class="note-grande"><b>${f.originalite}</b><div><span class="badge ${esc(f.categorie)}">${esc(f.categorie)}</span><br><small>${f.originalite >= 100 ? 'La paire la plus originale du dataset.' : f.originalite <= 0 ? 'La paire la plus classique du dataset.' : `Plus originale que ${f.originalite} % des paires du dataset.`}</small></div></div>` : ''}
-        <div>
-          <div class="mono" style="margin-bottom:6px">Couleurs lues par l'IA</div>
-          <div class="palette-fiche">${a.palette.map((p) => `<span title="${nomCouleur(p.hex)} · ${Math.round(p.part * 100)} %" style="background:${p.hex};flex:${p.part}"></span>`).join('')}</div>
-          <div class="mono" style="margin-top:6px;color:var(--gris)">${a.palette.map((p) => `${nomCouleur(p.hex)} ${Math.round(p.part * 100)} %`).join(' · ')}</div>
-        </div>
-        <div class="criteres">${CRITERES.map((c) => `<div class="jauge"><span>${c.nom}</span><span class="barre"><i style="width:${Math.round((crit[c.cle] || 0) * 100)}%"></i></span></div>`).join('')}</div>
-        <dl class="tableau">
-          <dt>Prix</dt><dd>${prix(f) || '—'}</dd>
-          <dt>Matière</dt><dd>${esc(f.matiere)}</dd>
-          <dt>Hauteur</dt><dd>${esc(f.hauteur)}</dd>
-          <dt>Motif</dt><dd>${esc(f.motif || 'uni ou discret')}</dd>
-          <dt>Dans le dataset depuis</dt><dd>${dateFr(f.premiere_apparition)}</dd>
-          <dt>Vérifiée le</dt><dd>${dateFr(f.derniere_verification)}</dd>
-        </dl>
-        ${f.description ? `<p style="font-size:13px;color:var(--gris)">${esc(f.description)}…</p>` : ''}
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          ${f.disponible ? `<a class="bouton" href="${esc(f.lien)}" target="_blank" rel="noopener">Voir chez ${esc(f.marque)} ↗</a>` : '<span class="mono">Cette paire n\'est plus en vente.</span>'}
-          <button class="bouton clair coeur-fiche">${favoris.has(f.id) ? 'Retirer de ma bibliothèque' : 'Ajouter à ma bibliothèque'}</button>
-        </div>
+function carteReco(r, rang) {
+  const f = r.fiche;
+  return brancher(h(`
+    <article class="carte">
+      <div class="photo"><img loading="lazy" src="${img(f.image, 600)}" alt="${esc(f.nom)}, ${esc(f.marque)}"><span class="rang">${String(rang).padStart(2, '0')}</span></div>
+      ${coeur(f)}
+      <div class="corps">
+        <div class="regle">${esc(r.regle)}</div>
+        <p class="pourquoi">${esc(r.pourquoi)}</p>
+        <div class="meta"><span><span class="nom">${esc(f.nom)}</span><span class="marque">${esc(f.marque)}</span></span><span class="prix">${prix(f)}</span></div>
+        ${bandeau(f)}
+        <a class="bouton plein" href="${esc(f.lien)}" target="_blank" rel="noopener">Voir chez ${esc(f.marque)} ↗</a>
       </div>
-    </div>`;
-  $('.coeur-fiche', d).addEventListener('click', (e) => {
-    basculerFavori(f.id);
-    e.target.textContent = favoris.has(f.id) ? 'Retirer de ma bibliothèque' : 'Ajouter à ma bibliothèque';
+    </article>`), f, r);
+}
+function carteGrille(f) {
+  return brancher(h(`
+    <article class="carte ${f.disponible ? '' : 'retiree'}">
+      <div class="photo"><img loading="lazy" src="${img(f.image, 360)}" alt="${esc(f.nom)}, ${esc(f.marque)}"></div>
+      ${coeur(f)}
+      <div class="corps ouvrir" role="button" tabindex="0">
+        <div class="meta"><span class="nom">${esc(f.nom)}</span></div>
+        <div class="meta"><span class="marque">${esc(f.marque)}</span><span class="prix">${prix(f)}</span></div>
+        ${bandeau(f)}
+      </div>
+    </article>`), f);
+}
+
+/* ---------- Fiche produit (panneau) ---------- */
+const fiche = $('#fiche');
+$('.fermer', fiche).addEventListener('click', () => fiche.close());
+fiche.addEventListener('click', (e) => { if (e.target === fiche) fiche.close(); });
+fermerEnGlissant(fiche);
+function ouvrirFiche(f, reco) {
+  const a = f.analyse, crit = f.criteres || {};
+  const lecture = f.originalite >= 100 ? 'La paire la plus originale du dataset.' : f.originalite <= 0 ? 'La paire la plus classique du dataset.' : `Plus originale que ${f.originalite} % des paires du dataset.`;
+  $('.contenu', fiche).innerHTML = `
+    <div class="photo-fiche"><img src="${img(f.image, 900)}" alt="${esc(f.nom)}"></div>
+    <div class="entete-fiche"><div class="marque-pays">${esc(f.marque)} · ${esc(f.pays)} · ${prix(f)}</div><h2 class="titre">${esc(f.nom)}</h2></div>
+    ${reco ? `<div class="raison"><b>${esc(reco.regle)}</b>${esc(reco.pourquoi)}</div>` : ''}
+    ${f.originalite != null ? `<div class="note-grande"><b>${f.originalite}</b><div><span class="badge ${esc(f.categorie)}">${esc(f.categorie)}</span><small>${lecture}</small></div></div>` : ''}
+    <div class="etiquette">Couleurs lues par l'IA</div>
+    <div class="palette-fiche">${a.palette.map((p) => `<span style="background:${p.hex};flex:${p.part}"></span>`).join('')}</div>
+    <div class="palette-noms">${a.palette.map((p) => `${nomCouleur(p.hex)} ${Math.round(p.part * 100)} %`).join(' · ')}</div>
+    <div class="etiquette">Ce qui fait la note</div>
+    <div class="criteres">${CRITERES.map((c) => `<div class="jauge"><span>${c.nom}</span><span class="barre"><i style="width:${Math.round((crit[c.cle] || 0) * 100)}%"></i></span></div>`).join('')}</div>
+    <dl class="infos">
+      <dt>Matière</dt><dd>${esc(f.matiere)}</dd>
+      <dt>Hauteur</dt><dd>${esc(f.hauteur)}</dd>
+      <dt>Motif</dt><dd>${esc(f.motif || 'uni ou discret')}</dd>
+      <dt>Dans le dataset</dt><dd>depuis le ${dateFr(f.premiere_apparition)}</dd>
+    </dl>
+    ${f.description ? `<p class="description">${esc(f.description)}…</p>` : ''}
+    <div class="actions">${coeur(f)}${f.disponible ? `<a class="bouton plein" href="${esc(f.lien)}" target="_blank" rel="noopener">Voir chez ${esc(f.marque)} ↗</a>` : '<span class="bouton contour" style="margin:0">Plus en vente</span>'}</div>`;
+  $('.actions .coeur', fiche).addEventListener('click', (e) => basculerFavori(f.id, e.currentTarget));
+  fiche.scrollTop = 0;
+  fiche.showModal();
+}
+function fermerEnGlissant(d) {
+  let y0 = null;
+  d.addEventListener('touchstart', (e) => { y0 = d.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  d.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    const dy = e.touches[0].clientY - y0;
+    if (dy > 0) d.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  d.addEventListener('touchend', (e) => {
+    if (y0 == null) return;
+    const dy = e.changedTouches[0].clientY - y0;
+    d.style.transform = '';
+    if (dy > 110) d.close();
+    y0 = null;
   });
-  d.showModal();
 }
 
-/* ---------- Données ---------- */
-async function charger() {
-  if (window.DATACHAUSSETTES) return window.DATACHAUSSETTES;
-  throw new Error('dataset absent');
-}
-
-/* ---------- Page : Décris ton outfit ---------- */
-function silhouette(t) {
-  return `<svg viewBox="0 0 200 400" role="img" aria-label="Aperçu de la tenue">
-    <rect x="58" y="20" width="84" height="130" rx="6" fill="${t.haut}" stroke="#181b19" stroke-width="1.5"/>
-    <rect x="30" y="26" width="30" height="110" rx="6" fill="${t.haut}" stroke="#181b19" stroke-width="1.5"/>
-    <rect x="140" y="26" width="30" height="110" rx="6" fill="${t.haut}" stroke="#181b19" stroke-width="1.5"/>
-    <path d="M60 148 H140 L136 330 H104 L100 190 L96 330 H64 Z" fill="${t.bas}" stroke="#181b19" stroke-width="1.5"/>
-    <rect x="66" y="330" width="28" height="26" fill="${t.chaussette || '#ffffff'}" stroke="#181b19" stroke-width="1.5"/>
-    <rect x="106" y="330" width="28" height="26" fill="${t.chaussette || '#ffffff'}" stroke="#181b19" stroke-width="1.5"/>
-    <path d="M62 356 H96 V372 H52 Q52 356 62 356Z" fill="${t.chaussures}" stroke="#181b19" stroke-width="1.5"/>
-    <path d="M104 356 H138 Q148 356 148 372 H104Z" fill="${t.chaussures}" stroke="#181b19" stroke-width="1.5"/>
-    ${t.chaussette ? '' : '<text x="100" y="348" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="16" fill="#181b19">?</text>'}
+/* ---------- Silhouette ---------- */
+function silhouette(t, active, mini) {
+  const z = (p) => `class="zone ${active === p ? 'active' : ''}" data-partie="${p}"`;
+  const trait = 'stroke="#181b19" stroke-width="1.6" stroke-linejoin="round"';
+  return `<svg viewBox="0 0 200 400" role="img" aria-label="Haut ${nomCouleur(t.haut)}, bas ${nomCouleur(t.bas)}, chaussures ${nomCouleur(t.chaussures)}">
+    <g ${z('haut')}><path d="M64 22 Q100 10 136 22 L168 40 L176 140 L150 142 L142 70 L142 156 L58 156 L58 70 L50 142 L24 140 L32 40 Z" fill="${t.haut}" ${trait}/></g>
+    <g ${z('bas')}><path d="M60 154 H140 L138 326 H104 L100 196 L96 326 H62 Z" fill="${t.bas}" ${trait}/></g>
+    <g><rect x="66" y="326" width="28" height="26" fill="${t.chaussette || '#ffffff'}" ${trait}/><rect x="106" y="326" width="28" height="26" fill="${t.chaussette || '#ffffff'}" ${trait}/>
+      ${t.chaussette || mini ? '' : '<text x="100" y="345" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="15" fill="#181b19">?</text>'}</g>
+    <g ${z('chaussures')}><path d="M64 352 H96 V372 H48 Q48 352 64 352Z" fill="${t.chaussures}" ${trait}/><path d="M104 352 H136 Q152 352 152 372 H104Z" fill="${t.chaussures}" ${trait}/></g>
   </svg>`;
 }
 
-async function pageOutfit(data) {
-  const fiches = data.chaussettes.filter((f) => f.disponible);
-  $('#stat-total').textContent = fiches.length;
-  $('#stat-marques').textContent = data.sources.filter((s) => s.nombre).length;
-  $('#stat-maj').textContent = new Date(data.mise_a_jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+/* ---------- Écran 1 : Décris ton outfit ---------- */
+const tenue = Object.assign({ haut: '#e6dcc6', bas: '#1b2547', chaussures: '#16171a', envie: 'equilibree', motifs: false, hauteur: '', budget: 0 }, stocker.lire('datachaussettes-tenue', {}));
+let partie = 'haut';
+let propositions = [];
 
-  const tenue = { haut: '#e6dcc6', bas: '#1b2547', chaussures: '#16171a', envie: 'equilibree', motifs: false, hauteur: '', budget: 0 };
-  const majApercu = () => {
-    $('#apercu').innerHTML = silhouette(tenue);
-    $('#legende').textContent = `Haut ${nomCouleur(tenue.haut)}, bas ${nomCouleur(tenue.bas)}, chaussures ${nomCouleur(tenue.chaussures)}.`;
-  };
-
-  for (const partie of ['haut', 'bas', 'chaussures']) {
-    const zone = $(`#nuancier-${partie}`);
-    for (const p of PALETTE) {
-      const b = h(`<button class="pastille" style="background:${p.hex}" aria-label="${p.nom}" aria-pressed="${p.hex === tenue[partie]}"><span class="nom">${p.nom}</span></button>`);
-      b.addEventListener('click', () => {
-        tenue[partie] = p.hex;
-        $$('.pastille', zone).forEach((x) => x.setAttribute('aria-pressed', x === b));
-        majApercu();
-        if (dejaLance) lancer(false);
-      });
-      zone.append(b);
-    }
-  }
-  $$('#envie button').forEach((b) => b.addEventListener('click', () => {
-    tenue.envie = b.dataset.envie;
-    $$('#envie button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-    if (dejaLance) lancer(false);
-  }));
-  $('#motifs').addEventListener('change', (e) => { tenue.motifs = e.target.checked; if (dejaLance) lancer(false); });
-  $('#hauteur').addEventListener('change', (e) => { tenue.hauteur = e.target.value; if (dejaLance) lancer(false); });
-  $('#budget').addEventListener('input', (e) => {
-    tenue.budget = Number(e.target.value) >= 60 ? 0 : Number(e.target.value);
-    $('#budget-val').textContent = tenue.budget ? `${tenue.budget} € max` : 'Sans limite';
+function majAtelier() {
+  $('#scene').innerHTML = silhouette({ ...tenue, chaussette: null }, partie) + '<span class="indication">Touche une partie de la tenue</span>';
+  $$('#scene .zone').forEach((g) => g.addEventListener('click', () => choisirPartie(g.dataset.partie)));
+  $$('.parties button').forEach((b) => {
+    const p = b.dataset.partie;
+    b.setAttribute('aria-selected', p === partie);
+    $('i', b).style.background = tenue[p];
+    $('b', b).textContent = nomCouleur(tenue[p]);
   });
-  $('#budget').addEventListener('change', () => { if (dejaLance) lancer(false); });
-
-  let dejaLance = false;
-  function lancer(defiler = true) {
-    dejaLance = true;
-    const propositions = recommander(fiches, tenue, 6);
-    tenue.chaussette = propositions[0]?.fiche.analyse.palette[0].hex;
-    majApercu();
-    const grille = $('#propositions');
-    grille.innerHTML = '';
-    if (!propositions.length) grille.append(h('<p class="vide">Aucune paire ne correspond à ces critères. Essaie d\'élargir le budget ou la hauteur.</p>'));
-    propositions.forEach((r, i) => grille.append(carte(r.fiche, { rang: i + 1, regle: r.regle, pourquoi: r.pourquoi })));
-    $('#resume').textContent = `${ENVIES[tenue.envie].nom} · haut ${nomCouleur(tenue.haut)} · bas ${nomCouleur(tenue.bas)} · chaussures ${nomCouleur(tenue.chaussures)}`;
-    $('#resultats').hidden = false;
-    if (defiler) $('#resultats').scrollIntoView({ behavior: 'smooth' });
-  }
-  $('#lancer').addEventListener('click', () => lancer(true));
-  majApercu();
+  $$('#nuancier .pastille').forEach((b) => b.setAttribute('aria-pressed', b.dataset.hex === tenue[partie]));
+  stocker.ecrire('datachaussettes-tenue', { haut: tenue.haut, bas: tenue.bas, chaussures: tenue.chaussures, envie: tenue.envie });
+}
+function choisirPartie(p) {
+  partie = p;
+  majAtelier();
+  const choisi = $(`#nuancier .pastille[data-hex="${tenue[p]}"]`);
+  if (choisi) choisi.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+function initAtelier() {
+  const n = $('#nuancier');
+  PALETTE.forEach((p) => {
+    const b = h(`<button class="pastille" style="background:${p.hex}" data-hex="${p.hex}" aria-label="${p.nom}" aria-pressed="false"></button>`);
+    b.addEventListener('click', () => { tenue[partie] = p.hex; majAtelier(); toast(`${{ haut: 'Haut', bas: 'Bas', chaussures: 'Chaussures' }[partie]} : ${p.nom}`); });
+    n.append(b);
+  });
+  $$('.parties button').forEach((b) => b.addEventListener('click', () => choisirPartie(b.dataset.partie)));
+  $$('#envie button').forEach((b) => {
+    b.setAttribute('aria-pressed', b.dataset.envie === tenue.envie);
+    b.addEventListener('click', () => { tenue.envie = b.dataset.envie; $$('#envie button').forEach((x) => x.setAttribute('aria-pressed', x === b)); majAtelier(); });
+  });
+  $('#motifs').addEventListener('change', (e) => { tenue.motifs = e.target.checked; });
+  $$('#hauteur button').forEach((b) => b.addEventListener('click', () => { tenue.hauteur = b.dataset.v; $$('#hauteur button').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
+  $('#budget').addEventListener('input', (e) => { const v = Number(e.target.value); tenue.budget = v >= 60 ? 0 : v; $('#budget-val').textContent = tenue.budget ? `${tenue.budget} € max` : 'sans limite'; });
+  $('#lancer').addEventListener('click', () => { lancer(); history.pushState(null, '', '#resultats'); });
+  $('#retour').addEventListener('click', () => history.back());
+  $('#autre').addEventListener('click', () => history.back());
+  $('#partager').addEventListener('click', partager);
+  $('#carrousel').addEventListener('scroll', () => requestAnimationFrame(suivreCarrousel), { passive: true });
+  majAtelier();
+}
+function lancer() {
+  propositions = recommander(actives, tenue, 6);
+  const c = $('#carrousel');
+  c.innerHTML = '';
+  if (!propositions.length) c.append(h('<p class="vide">Aucune paire ne correspond. Élargis le budget ou la hauteur dans « Plus d\'options ».</p>'));
+  propositions.forEach((r, i) => c.append(carteReco(r, i + 1)));
+  $('#points').innerHTML = propositions.map(() => '<i></i>').join('');
+  $('#resume').textContent = `${ENVIES[tenue.envie].nom} · ${nomCouleur(tenue.haut)}, ${nomCouleur(tenue.bas)}, ${nomCouleur(tenue.chaussures)}`;
+  c.scrollLeft = 0;
+  afficherResultats(true);
+  suivreCarrousel(true);
+}
+let indexActif = -1;
+function suivreCarrousel(force) {
+  const c = $('#carrousel');
+  const cartes = $$('.carte', c);
+  if (!cartes.length) { $('#mini-scene').innerHTML = silhouette(tenue, null, true); return; }
+  const i = Math.round(c.scrollLeft / (cartes[0].offsetWidth + 12));
+  if (i === indexActif && force !== true) return;
+  indexActif = Math.max(0, Math.min(i, cartes.length - 1));
+  const r = propositions[indexActif];
+  $$('#points i').forEach((p, k) => p.classList.toggle('actif', k === indexActif));
+  $('#mini-scene').innerHTML = silhouette({ ...tenue, chaussette: r.fiche.analyse.palette[0].hex }, null, true) +
+    `<p><b>${String(indexActif + 1).padStart(2, '0')} · ${esc(r.regle)}</b>${esc(r.fiche.nom)}</p>`;
+}
+async function partager() {
+  const lien = `${location.origin}${location.pathname}#tenue=${[tenue.haut, tenue.bas, tenue.chaussures].map((x) => x.slice(1)).join('-')}-${tenue.envie}`;
+  const texte = `Mes chaussettes pour un haut ${nomCouleur(tenue.haut)}, un bas ${nomCouleur(tenue.bas)} et des chaussures ${nomCouleur(tenue.chaussures)}, choisies par Datachaussettes.`;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Datachaussettes', text: texte, url: lien }); return; }
+    await navigator.clipboard.writeText(lien);
+    toast('Lien copié');
+  } catch (e) { if (e && e.name !== 'AbortError') toast('Partage impossible ici'); }
+}
+function afficherResultats(oui) {
+  $('#atelier').hidden = oui;
+  $('#resultats').hidden = !oui;
+  window.scrollTo(0, 0);
 }
 
-/* ---------- Page : Chaussettes (catalogue + bibliothèque) ---------- */
-function pageCatalogue(data) {
-  const toutes = data.chaussettes;
-  const marques = [...new Set(toutes.map((f) => f.marque))].sort();
-  $('#f-marque').append(...marques.map((m) => h(`<option>${esc(m)}</option>`)));
-  $('#f-couleur').append(...PALETTE.map((p) => h(`<option value="${p.nom}">${p.nom}</option>`)));
-  $('#f-categorie').append(...CATEGORIES.map((c) => h(`<option>${c.nom}</option>`)));
-  const params = new URLSearchParams(location.search);
-  if (params.get('vue') === 'bibliotheque') $('#f-vue').value = 'bibliotheque';
-
-  const couleurDe = new Map(toutes.map((f) => [f.id, f.analyse.palette.map((p) => nomCouleur(p.hex))]));
-  let limite = 48;
-  function filtrer() {
-    const q = $('#f-texte').value.trim().toLowerCase();
-    const m = $('#f-marque').value, c = $('#f-couleur').value, cat = $('#f-categorie').value, ha = $('#f-hauteur').value, vue = $('#f-vue').value, tri = $('#f-tri').value;
-    let liste = toutes.filter((f) =>
-      (vue === 'bibliotheque' ? favoris.has(f.id) : vue === 'retirees' ? !f.disponible : f.disponible) &&
-      (!m || f.marque === m) && (!cat || f.categorie === cat) && (!ha || f.hauteur === ha) &&
-      (!c || couleurDe.get(f.id).slice(0, 2).includes(c)) &&
-      (!q || `${f.nom} ${f.marque} ${f.matiere} ${f.motif || ''}`.toLowerCase().includes(q)));
-    const t = { orig: (a, b) => (b.originalite ?? -1) - (a.originalite ?? -1), classique: (a, b) => (a.originalite ?? 999) - (b.originalite ?? 999),
-      prix: (a, b) => (a.prix ?? 1e9) - (b.prix ?? 1e9), recent: (a, b) => b.premiere_apparition.localeCompare(a.premiere_apparition) };
-    liste.sort(t[tri]);
-    $('#nb').textContent = `${liste.length} paire${liste.length > 1 ? 's' : ''}`;
-    const g = $('#grille');
-    g.innerHTML = '';
-    if (!liste.length) g.append(h(`<p class="vide">${vue === 'bibliotheque' ? 'Ta bibliothèque est vide. Clique sur le cœur d\'une paire pour l\'y ajouter.' : 'Aucune paire ne correspond.'}</p>`));
-    liste.slice(0, limite).forEach((f) => g.append(carte(f)));
-    $('#plus').hidden = liste.length <= limite;
-  }
-  $$('.filtres input, .filtres select').forEach((el) => el.addEventListener('input', () => { limite = 48; filtrer(); }));
-  $('#plus').addEventListener('click', () => { limite += 48; filtrer(); });
-  document.addEventListener('favoris', () => { if ($('#f-vue').value === 'bibliotheque') filtrer(); });
-  filtrer();
+/* ---------- Écran 2 : Chaussettes ---------- */
+const filtre = { texte: '', categorie: '', couleur: '', marque: '', hauteur: '', tri: 'orig' };
+let limite = 40;
+const couleursDe = new Map(DATA.chaussettes.map((f) => [f.id, f.analyse.palette.slice(0, 2).map((p) => nomCouleur(p.hex))]));
+function puces(zone, options, cle, apres) {
+  zone.innerHTML = '';
+  options.forEach(([v, libelle]) => {
+    const b = h(`<button aria-pressed="${filtre[cle] === v}">${esc(libelle)}</button>`);
+    b.addEventListener('click', () => { filtre[cle] = v; $$('button', zone).forEach((x) => x.setAttribute('aria-pressed', x === b)); apres(); });
+    zone.append(b);
+  });
+}
+function initCatalogue() {
+  const relancer = () => { limite = 40; rendreCatalogue(); };
+  puces($('#f-categorie'), [['', 'Toutes'], ...CATEGORIES.map((c) => [c.nom, c.nom])], 'categorie', relancer);
+  const marques = [...new Set(actives.map((f) => f.marque))].sort();
+  const majFiltres = () => {
+    puces($('#f-marque'), [['', 'Toutes'], ...marques.map((m) => [m, m])], 'marque', compter);
+    puces($('#f-hauteur'), [['', 'Toutes'], ['socquette', 'Socquette'], ['courte', 'Courte'], ['mi-mollet', 'Mi-mollet'], ['haute', 'Haute']], 'hauteur', compter);
+    puces($('#f-tri'), [['orig', 'Les plus originales'], ['classique', 'Les plus classiques'], ['prix', 'Prix croissant'], ['recent', 'Nouveautés']], 'tri', compter);
+    const zc = $('#f-couleur'); zc.innerHTML = '';
+    PALETTE.forEach((p) => {
+      const b = h(`<button class="pastille" style="background:${p.hex}" aria-label="${p.nom}" aria-pressed="${filtre.couleur === p.nom}"></button>`);
+      b.addEventListener('click', () => { filtre.couleur = filtre.couleur === p.nom ? '' : p.nom; $$('.pastille', zc).forEach((x) => x.setAttribute('aria-pressed', x === b && filtre.couleur === p.nom)); compter(); });
+      zc.append(b);
+    });
+  };
+  const compter = () => { $('#f-ok').textContent = `Voir ${liste().length} paires`; };
+  $('#ouvrir-filtres').addEventListener('click', () => { majFiltres(); compter(); $('#filtres').showModal(); });
+  $('#f-ok').addEventListener('click', () => { $('#filtres').close(); relancer(); });
+  $('#f-raz').addEventListener('click', () => { Object.assign(filtre, { couleur: '', marque: '', hauteur: '', tri: 'orig' }); majFiltres(); compter(); });
+  $('#filtres').addEventListener('close', relancer);
+  $('#filtres').addEventListener('click', (e) => { if (e.target.id === 'filtres') $('#filtres').close(); });
+  fermerEnGlissant($('#filtres'));
+  $('#f-texte').addEventListener('input', (e) => { filtre.texte = e.target.value.trim().toLowerCase(); relancer(); });
+  $('#plus').addEventListener('click', () => { limite += 40; rendreCatalogue(); });
+}
+function liste() {
+  const l = actives.filter((f) =>
+    (!filtre.categorie || f.categorie === filtre.categorie) && (!filtre.marque || f.marque === filtre.marque) &&
+    (!filtre.hauteur || f.hauteur === filtre.hauteur) && (!filtre.couleur || couleursDe.get(f.id).includes(filtre.couleur)) &&
+    (!filtre.texte || `${f.nom} ${f.marque} ${f.matiere} ${f.motif || ''} ${couleursDe.get(f.id).join(' ')}`.toLowerCase().includes(filtre.texte)));
+  const t = { orig: (a, b) => b.originalite - a.originalite, classique: (a, b) => a.originalite - b.originalite,
+    prix: (a, b) => (a.prix ?? 1e9) - (b.prix ?? 1e9), recent: (a, b) => b.premiere_apparition.localeCompare(a.premiere_apparition) || b.originalite - a.originalite };
+  return l.sort(t[filtre.tri]);
+}
+function rendreCatalogue() {
+  const l = liste();
+  const n = ['couleur', 'marque', 'hauteur'].filter((k) => filtre[k]).length + (filtre.tri !== 'orig' ? 1 : 0);
+  $('#nb-filtres').textContent = n || '';
+  $('#nb').textContent = `${l.length} paire${l.length > 1 ? 's' : ''}`;
+  const g = $('#grille'); g.innerHTML = '';
+  if (!l.length) g.append(h('<p class="vide">Aucune paire ne correspond. Essaie d\'enlever un filtre.</p>'));
+  l.slice(0, limite).forEach((f) => g.append(carteGrille(f)));
+  $('#plus').hidden = l.length <= limite;
 }
 
-/* ---------- Page : Méthode ---------- */
-async function pageMethode(data) {
-  const actives = data.chaussettes.filter((f) => f.disponible);
+/* ---------- Écran 3 : Bibliothèque ---------- */
+function rendreBibliotheque() {
+  const g = $('#grille-fav'); g.innerHTML = '';
+  const l = [...favoris].map((id) => parId.get(id)).filter(Boolean);
+  if (!l.length) {
+    g.append(h(`<div class="vide">${COEUR}<p>Ta bibliothèque est vide. Touche le cœur d'une paire pour la garder ici.</p><a class="bouton plein" href="#outfit">Décrire mon outfit</a></div>`));
+    return;
+  }
+  l.forEach((f) => g.append(carteGrille(f)));
+}
+
+/* ---------- Écran 4 : Méthode ---------- */
+function rendreMethode() {
   $('#m-total').textContent = actives.length;
-  $('#m-maj').textContent = dateFr(data.mise_a_jour);
-  $('#m-sources').innerHTML = data.sources.map((s) => `<tr><td>${esc(s.marque)}</td><td>${esc(s.pays)}</td><td>${s.nombre}</td><td><a href="${esc(s.site)}" target="_blank" rel="noopener">${esc(s.site.replace('https://', ''))} ↗</a></td></tr>`).join('');
-  $('#m-criteres').innerHTML = CRITERES.map((c) => `<div class="jauge"><span style="width:220px">${c.nom}</span><span class="barre"><i style="width:${c.poids * 400}%"></i></span><span>${Math.round(c.poids * 100)} %</span></div>`).join('');
+  $('#m-maj').textContent = dateFr(DATA.mise_a_jour);
+  $('#m-sources').innerHTML = DATA.sources.filter((s) => s.nombre).map((s) => `<tr><td><a href="${esc(s.site)}" target="_blank" rel="noopener">${esc(s.marque)} ↗</a></td><td>${esc(s.pays)}</td><td>${s.nombre}</td></tr>`).join('');
+  $('#m-criteres').innerHTML = CRITERES.map((c) => `<div class="jauge"><span>${c.nom}</span><span class="barre"><i style="width:${c.poids * 400}%"></i></span><span>${Math.round(c.poids * 100)} %</span></div>`).join('');
   $('#m-cats').innerHTML = CATEGORIES.map((c, i) => {
     const max = CATEGORIES[i + 1]?.min ?? 101;
     const n = actives.filter((f) => f.originalite >= c.min && f.originalite < max).length;
-    return `<div><b>${c.nom}</b><span class="mono">${c.min} à ${max - 1} · ${n} paires</span><p style="margin-top:8px;font-size:13px">${c.texte}</p></div>`;
+    return `<div><b>${c.nom}</b><span>${c.min} à ${max - 1} · ${n} paires</span><p>${c.texte}</p></div>`;
   }).join('');
-  try {
-    const histo = window.DATACHAUSSETTES_HISTO || [];
-    $('#m-histo').innerHTML = histo.slice().reverse().map((x) => `<tr><td>${dateFr(x.date)}</td><td>${x.total}</td><td>+${x.nouvelles}</td><td>−${x.retirees}</td></tr>`).join('');
-  } catch {}
+  $('#m-histo').innerHTML = HISTO.slice().reverse().map((x) => `<tr><td>${dateFr(x.date)}</td><td>${x.total}</td><td>+${x.nouvelles}</td><td>−${x.retirees}</td></tr>`).join('');
+}
+
+/* ---------- Navigation entre écrans ---------- */
+const AFFICHES = {
+  outfit: ['Décris<br>ton<br>outfit', 'Le détail qu\'on remarque toujours, choisi au pire moment : le matin. Décris ta tenue, l\'IA lit des centaines de paires réelles et te dit lesquelles la tiennent, et pourquoi.'],
+  chaussettes: ['Toutes<br>les<br>paires', 'Chaque paire du dataset, avec sa note d\'originalité calculée par l\'IA à partir de sa photo. Chaque fiche renvoie vers la boutique de la marque.'],
+  bibliotheque: ['Ta<br>biblio-<br>thèque', 'Les paires que tu as gardées. Une archive personnelle, construite au fil de tes tenues.'],
+  methode: ['Notre<br>histoire', 'Mode, données et intelligence artificielle : comment une IA apprend à lire une chaussette, et à la mesurer.'],
+};
+let ecranActuel = null;
+function router() {
+  const hash = location.hash.replace('#', '');
+  if (hash.startsWith('tenue=')) {
+    const [hh, bb, cc, ee] = hash.slice(6).split('-');
+    const ok = (x) => /^[0-9a-f]{6}$/i.test(x || '');
+    if (ok(hh) && ok(bb) && ok(cc)) Object.assign(tenue, { haut: `#${hh}`, bas: `#${bb}`, chaussures: `#${cc}`, envie: ENVIES[ee] ? ee : 'equilibree' });
+    history.replaceState(null, '', '#outfit');
+    montrer('outfit'); majAtelier(); lancer(); history.pushState(null, '', '#resultats');
+    return;
+  }
+  const ecran = hash === 'resultats' ? 'outfit' : (AFFICHES[hash] ? hash : 'outfit');
+  montrer(ecran);
+  if (ecran === 'outfit') afficherResultats(hash === 'resultats' && propositions.length > 0);
+}
+function montrer(ecran) {
+  if (ecran !== ecranActuel) {
+    $$('.ecran').forEach((s) => { s.hidden = s.dataset.ecran !== ecran; });
+    $$('.onglets a').forEach((a) => { if (a.dataset.ecran === ecran) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    $('#affiche-titre').innerHTML = AFFICHES[ecran][0];
+    $('#affiche-texte').textContent = AFFICHES[ecran][1];
+    ecranActuel = ecran;
+    window.scrollTo(0, 0);
+  }
+  if (ecran === 'chaussettes' && !$('#grille').children.length) rendreCatalogue();
+  if (ecran === 'bibliotheque') rendreBibliotheque();
+  if (ecran === 'methode') rendreMethode();
 }
 
 /* ---------- Démarrage ---------- */
+$('#maj').textContent = `${actives.length} paires · ${dateFr(DATA.mise_a_jour, true)}`;
+$('#affiche-stats').textContent = `${actives.length} paires · ${DATA.sources.filter((s) => s.nombre).length} marques · mis à jour le ${dateFr(DATA.mise_a_jour)}`;
 majCompteur();
-charger().then((data) => {
-  const page = document.body.dataset.page;
-  if (page === 'outfit') pageOutfit(data);
-  if (page === 'catalogue') pageCatalogue(data);
-  if (page === 'methode') pageMethode(data);
-}).catch((e) => {
-  console.error(e);
-  document.querySelector('main')?.prepend(h('<p class="vide" style="padding:24px">Le dataset n\'a pas pu être chargé.</p>'));
-});
+initAtelier();
+initCatalogue();
+window.addEventListener('hashchange', router);
+window.addEventListener('popstate', router);
+router();
 })();
