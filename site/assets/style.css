@@ -228,9 +228,8 @@ dl.infos dt { color: var(--doux); }
   .affiche-logo { position: absolute; left: 48px; top: 44px; width: min(420px, 40%); }
   .affiche .titre { position: absolute; left: 48px; bottom: 150px; font-size: clamp(44px, 4.6vw, 96px); line-height: 0.92; text-shadow: 0 2px 30px rgba(0,0,0,0.18); }
   .affiche-tags { position: absolute; left: 48px; bottom: 44px; font-size: 13px; }
-  .affiche-signe { position: absolute; right: 48px; bottom: 44px; width: 46px; }
   .affiche.clair .titre { color: var(--noir); text-shadow: none; }
-  .affiche.haut-droite .titre { top: 130px; bottom: auto; left: auto; right: 48px; text-align: right; }
+  .affiche.haut-droite .titre { top: 130px; bottom: auto; left: auto; right: 48px; text-align: right; font-size: clamp(36px, 3.8vw, 76px); }
   .app { margin-left: auto; width: 480px; }
   .barre-haut .logo { visibility: hidden; }
   .scene { height: 280px; }
