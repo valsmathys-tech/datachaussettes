@@ -275,6 +275,8 @@ dl.infos dt { color: var(--doux); }
   .atelier > .parties { margin-top: 0; }
   .nuancier { flex-wrap: wrap; overflow: visible; margin: 14px 0 0; padding: 5px 0; }
   .puces.defile { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+  .recherche + .puces.defile { margin-top: 16px; }
+  .recherche input:focus-visible { outline: none; border-width: 2px; padding-left: 11.5px; }
 
   /* Résultats : la paire en grand, les autres propositions en grille */
   .resultats-tete .titre { font-size: 56px; }
