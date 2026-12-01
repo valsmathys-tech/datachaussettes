@@ -225,14 +225,16 @@ function initAtelier() {
   $('#carrousel').addEventListener('scroll', () => requestAnimationFrame(suivreCarrousel), { passive: true });
   majAtelier();
 }
+let lanceA = 0;
 function lancer() {
+  lanceA = Date.now();
   propositions = recommander(actives, tenue, 6);
   const c = $('#carrousel');
   c.innerHTML = '';
   if (!propositions.length) c.append(h('<p class="vide">Pas encore de match. Élargis le budget ou la hauteur dans « Plus d\'options ».</p>'));
   propositions.forEach((r, i) => {
     const el = carteReco(r, i + 1);
-    const choisir = () => { if (grandEcran.matches) suivreCarrousel(i); };
+    const choisir = () => { if (grandEcran.matches && Date.now() - lanceA > 800) suivreCarrousel(i); };
     el.addEventListener('mouseenter', choisir); el.addEventListener('focusin', choisir);
     c.append(el);
   });

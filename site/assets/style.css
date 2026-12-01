@@ -293,7 +293,7 @@ dl.infos dt { color: var(--doux); }
   .grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .recherche { max-width: 640px; }
   .vide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; text-align: left; padding: 8px 0 40px; }
-  .vide img { margin: 0; max-height: 70vh; }
+  .vide img { margin: 0; max-height: 64vh; width: auto; justify-self: end; }
   .vide p { font-size: 22px; color: var(--noir); }
   .vide .bouton { max-width: 320px; }
   p.vide { display: block; }
