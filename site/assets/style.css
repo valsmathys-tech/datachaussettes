@@ -114,7 +114,7 @@ input[type=range] { width: 100%; accent-color: var(--noir); height: 32px; }
 .resultats-tete .titre { font-size: 38px; }
 .resume { font-size: 13px; color: var(--doux); margin-top: 6px; }
 /* La paire mise en situation : une photo de la série couleur, dans le cadre de la marque */
-.mini-scene { position: relative; margin: 16px calc(-1 * var(--gouttiere)) 0; aspect-ratio: 16 / 10; overflow: hidden; background: var(--gris); }
+.mini-scene { position: relative; margin: 16px calc(-1 * var(--gouttiere)) 0; aspect-ratio: 4 / 3; overflow: hidden; background: var(--gris); }
 .mini-scene > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
 .mini-scene .tags { position: absolute; left: var(--gouttiere); bottom: 12px; }
 .mini-scene .roue { position: absolute; right: var(--gouttiere); top: 12px; --fond-roue: var(--fond); background: var(--fond); border-radius: 50%; }
@@ -201,7 +201,7 @@ dl.infos dt { color: var(--doux); }
 
 /* ---------- Méthode ---------- */
 .carte-sombre { background: var(--noir); color: var(--fond); margin: 8px calc(-1 * var(--gouttiere)) 0; padding: 0 var(--gouttiere) 24px; }
-.photo-methode { margin: 0 calc(-1 * var(--gouttiere)) 20px; width: calc(100% + 2 * var(--gouttiere)); max-width: none; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 60%; }
+.photo-methode { margin: 0 calc(-1 * var(--gouttiere)) 20px; width: calc(100% + 2 * var(--gouttiere)); max-width: none; aspect-ratio: 1; object-fit: cover; object-position: 50% 82%; }
 .carte-sombre .titre { font-size: 30px; }
 .etapes { list-style: none; display: grid; gap: 16px; margin-top: 16px; }
 .etapes li { border-top: 1px solid rgba(244,244,239,0.25); padding-top: 10px; font-size: 14px; color: #cfcfca; }
@@ -226,10 +226,11 @@ dl.infos dt { color: var(--doux); }
   .affiche { display: block; position: fixed; inset: 0 480px 0 0; background: var(--noir); color: var(--fond); overflow: hidden; }
   .affiche-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .4s; }
   .affiche-logo { position: absolute; left: 48px; top: 44px; width: min(420px, 40%); }
-  .affiche .titre { position: absolute; left: 48px; bottom: 150px; font-size: clamp(52px, 5.6vw, 104px); line-height: 0.92; text-shadow: 0 2px 30px rgba(0,0,0,0.18); }
+  .affiche .titre { position: absolute; left: 48px; bottom: 150px; font-size: clamp(44px, 4.6vw, 96px); line-height: 0.92; text-shadow: 0 2px 30px rgba(0,0,0,0.18); }
   .affiche-tags { position: absolute; left: 48px; bottom: 44px; font-size: 13px; }
   .affiche-signe { position: absolute; right: 48px; bottom: 44px; width: 46px; }
   .affiche.clair .titre { color: var(--noir); text-shadow: none; }
+  .affiche.haut-droite .titre { top: 130px; bottom: auto; left: auto; right: 48px; text-align: right; }
   .app { margin-left: auto; width: 480px; }
   .barre-haut .logo { visibility: hidden; }
   .scene { height: 280px; }

@@ -173,6 +173,10 @@ function roue(info, taille = 110) {
 
 /* ---------- Photos de la marque ---------- */
 const PHOTO = (n) => `assets/photos/${n}.jpg`;
+// point à garder visible quel que soit le recadrage : les chaussettes (x, y en % de la photo)
+const FOCUS = { 'rouges-croisees': [55, 52], 'roses-vernis': [45, 45], 'draps-rouges': [45, 55], 'cobalt-chaise': [62, 55], escalier: [58, 50],
+  rangement: [50, 82], 'ajourees-fauteuil': [50, 50], 'rouges-retrousse': [40, 65] };
+const cadre = (n) => { const [x, y] = FOCUS[n] || [38, 42]; return `object-position:${x}% ${y}%`; };
 const SERIE = [['jambe-rouge', 355], ['jambe-orange', 24], ['jambe-jaune', 50], ['jambe-vert', 140], ['jambe-bleu', 226], ['jambe-violet', 272], ['jambe-rose', 328]];
 function teinte(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
@@ -253,14 +257,14 @@ let indexActif = -1;
 function suivreCarrousel(force) {
   const c = $('#carrousel');
   const cartes = $$('.carte', c);
-  if (!cartes.length) { $('#mini-scene').innerHTML = `<img src="${PHOTO('escalier')}" alt="">`; return; }
+  if (!cartes.length) { $('#mini-scene').innerHTML = `<img src="${PHOTO('escalier')}" style="${cadre('escalier')}" alt="">`; return; }
   const i = Math.round(c.scrollLeft / (cartes[0].offsetWidth + 12));
   if (i === indexActif && force !== true) return;
   indexActif = Math.max(0, Math.min(i, cartes.length - 1));
   const r = propositions[indexActif];
   $$('#points i').forEach((p, k) => p.classList.toggle('actif', k === indexActif));
   const hex = r.fiche.analyse.palette[0].hex;
-  $('#mini-scene').innerHTML = `<img src="${PHOTO(photoSerie(hex))}" alt="Une chaussette ${esc(nomCouleur(hex))} portée avec un mocassin noir">` + roue(r.cercle, 84) +
+  $('#mini-scene').innerHTML = `<img src="${PHOTO(photoSerie(hex))}" style="${cadre(photoSerie(hex))}" alt="Une chaussette ${esc(nomCouleur(hex))} portée avec un mocassin noir">` + roue(r.cercle, 84) +
     `<div class="tags"><span>${esc(r.fiche.marque)} · ${prix(r.fiche)}</span><span>${esc(nomCouleur(hex))}</span><span class="m">Match · ${esc(r.regle)}</span></div>`;
 }
 async function partager() {
@@ -340,7 +344,7 @@ function rendreBibliotheque() {
   const g = $('#grille-fav'); g.innerHTML = '';
   const l = [...favoris].map((id) => parId.get(id)).filter(Boolean);
   if (!l.length) {
-    g.append(h(`<div class="vide"><img src="${PHOTO('escalier')}" alt="Des chaussettes dépareillées sur un escalier"><p>Ta bibliothèque est vide. Garde une paire pour la retrouver ici.</p><a class="bouton lime" href="#outfit">Trouver ma paire</a></div>`));
+    g.append(h(`<div class="vide"><img src="${PHOTO('escalier')}" style="${cadre('escalier')}" alt="Des chaussettes dépareillées sur un escalier"><p>Ta bibliothèque est vide. Garde une paire pour la retrouver ici.</p><a class="bouton lime" href="#outfit">Trouver ma paire</a></div>`));
     return;
   }
   l.forEach((f) => g.append(carteGrille(f)));
@@ -364,10 +368,12 @@ function rendreMethode() {
 }
 
 /* ---------- Navigation entre écrans ---------- */
+// sur grand écran : où va le titre (dans la zone calme de la photo) et quel point de la photo garder
+const AFFICHE_CADRE = { outfit: ['bas', '55% 52%'], chaussettes: ['bas', '50% 42%', 'blanc'], bibliotheque: ['haut-droite', '50% 60%', 'blanc'], methode: ['haut-droite', '62% 0%'] };
 const AFFICHES = {
   outfit: ['Trouve<br>chaussette<br>à ton pied.', 'rouges-croisees', false, () => [`${actives.length} paires · ${nbMarques} marques`, `Mis à jour le ${dateFr(DATA.mise_a_jour)}`, '!Match · Ta tenue du jour']],
-  chaussettes: ['Toutes<br>les paires.', 'roses-vernis', true, () => [`Catalogue · ${actives.length} paires`, 'Originalité notée par l\'IA', '!Match · Ose la couleur']],
-  bibliotheque: ['Les bonnes<br>choses vont<br>par deux.', 'draps-rouges', true, () => ['Ta bibliothèque', 'Gardée sur ce téléphone', `!Match · ${favoris.size} paire${favoris.size > 1 ? 's' : ''}`]],
+  chaussettes: ['Toutes<br>les paires.', 'jambe-rose', true, () => [`Catalogue · ${actives.length} paires`, 'Originalité notée par l\'IA', '!Match · Ose la couleur']],
+  bibliotheque: ['Les bonnes<br>choses vont<br>par deux.', 'jambe-rouge', true, () => ['Ta bibliothèque', 'Gardée sur ce téléphone', `!Match · ${favoris.size} paire${favoris.size > 1 ? 's' : ''}`]],
   methode: ['Ton look.<br>Tes chaussettes.', 'cobalt-chaise', true, () => ['Dataset · Cercle d\'Itten', `${actives.length} paires lues par l\'IA`, '!Match · La méthode']],
 };
 const nbMarques = DATA.sources.filter((s) => s.nombre).length;
@@ -393,9 +399,10 @@ function montrer(ecran) {
     const [titreA, photoA, clair, tagsA] = AFFICHES[ecran], encre = clair ? 'noir' : 'blanc';
     $('.affiche').classList.toggle('clair', clair);
     $('.affiche-logo').src = `assets/logo-${encre}.svg`;
-    $('.affiche-signe').src = `assets/chaussette-${encre}.svg`;
+    $('.affiche-signe').src = `assets/chaussette-${AFFICHE_CADRE[ecran][2] || encre}.svg`;
     $('#affiche-titre').innerHTML = titreA;
-    $('#affiche-photo').src = PHOTO(photoA);
+    $('#affiche-photo').src = PHOTO(photoA); $('#affiche-photo').style.objectPosition = AFFICHE_CADRE[ecran][1];
+    $('.affiche').classList.toggle('haut-droite', AFFICHE_CADRE[ecran][0] === 'haut-droite');
     $('#affiche-tags').innerHTML = tagsA().map((l) => l[0] === '!' ? `<span class="m">${esc(l.slice(1))}</span>` : `<span>${esc(l)}</span>`).join('');
     ecranActuel = ecran;
     window.scrollTo(0, 0);
