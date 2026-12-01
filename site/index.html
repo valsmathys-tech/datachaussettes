@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Datachaussettes</title>
 <meta name="description" content="L'IA qui choisit tes chaussettes selon ta tenue. Des centaines de paires réelles analysées et mises à jour chaque semaine.">
-<meta name="theme-color" content="#181b19">
+<meta name="theme-color" content="#111111">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Datachaussettes">
-<meta property="og:title" content="Datachaussettes · Décris ton outfit">
+<meta property="og:title" content="Datachaussettes · Trouve chaussette à ton pied">
 <meta property="og:description" content="L'IA qui choisit tes chaussettes selon ta tenue.">
 <meta property="og:image" content="https://valsmathys-tech.github.io/datachaussettes/assets/partage.png">
 <meta property="og:url" content="https://valsmathys-tech.github.io/datachaussettes/">
@@ -18,7 +18,7 @@
 <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icone-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 <script src="data/chaussettes.js" defer></script>
 <script src="assets/ia.js" defer></script>
@@ -26,17 +26,18 @@
 </head>
 <body>
 
-<!-- Affiche (visible sur grand écran) -->
+<!-- Affiche (visible sur grand écran) : le cadre de la marque -->
 <aside class="affiche" aria-hidden="true">
-  <div class="affiche-haut"><span class="logo">DATA<svg viewBox="0 0 24 24"><path d="M8 2h7v10l5 4a3 3 0 0 1-3 6l-8-5a3 3 0 0 1-1-2z" fill="#e0301e"/></svg>HAUSSETTES</span></div>
-  <h2 class="titre" id="affiche-titre">Décris<br>ton<br>outfit</h2>
-  <p id="affiche-texte">Le détail qu'on remarque toujours, choisi au pire moment : le matin. Décris ta tenue, l'IA lit des centaines de paires réelles et te dit lesquelles la tiennent, et pourquoi.</p>
-  <div class="affiche-bas"><span id="affiche-stats"></span><span>Fonctionne aussi sur ton téléphone</span></div>
+  <img class="affiche-photo" id="affiche-photo" src="assets/photos/rouges-croisees.jpg" alt="">
+  <img class="affiche-logo" src="assets/logo-blanc.svg" alt="">
+  <h2 class="titre" id="affiche-titre">Trouve<br>chaussette<br>à ton pied.</h2>
+  <div class="tags affiche-tags" id="affiche-tags"></div>
+  <img class="affiche-signe" src="assets/chaussette-blanc.svg" alt="">
 </aside>
 
 <div class="app">
   <header class="barre-haut">
-    <a class="logo" href="#outfit" aria-label="Datachaussettes, accueil">DATA<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h7v10l5 4a3 3 0 0 1-3 6l-8-5a3 3 0 0 1-1-2z" fill="#e0301e"/></svg>HAUSSETTES</a>
+    <a class="logo" href="#outfit" aria-label="Datachaussettes, accueil"><img src="assets/logo-noir.svg" alt="DATACHAUSSETTES"></a>
     <span class="maj" id="maj"></span>
   </header>
 
@@ -44,7 +45,7 @@
     <!-- 1. DÉCRIS TON OUTFIT -->
     <section class="ecran" id="ecran-outfit" data-ecran="outfit">
       <div class="atelier" id="atelier">
-        <h1 class="titre grand">Décris ton outfit</h1>
+        <h1 class="titre grand">Ta tenue<br>du jour</h1>
         <div class="scene" id="scene"></div>
         <div class="parties" role="tablist" aria-label="Partie de la tenue">
           <button role="tab" data-partie="haut" aria-selected="true"><i></i><span><small>Haut</small><b></b></span></button>
@@ -74,13 +75,13 @@
           <div class="etiquette">Budget <span id="budget-val">sans limite</span></div>
           <input type="range" id="budget" min="10" max="60" step="5" value="60" aria-label="Budget maximum">
         </details>
-        <div class="cta-fixe"><button class="bouton plein" id="lancer">Trouver mes chaussettes</button></div>
+        <div class="cta-fixe"><button class="bouton lime" id="lancer">Trouver ma paire</button></div>
       </div>
 
       <div class="resultats" id="resultats" hidden>
         <div class="resultats-tete">
           <button class="retour" id="retour" aria-label="Modifier ma tenue">←</button>
-          <div><h2 class="titre">Tes six paires</h2><p class="resume" id="resume"></p></div>
+          <div><h2 class="titre">C'est un match.</h2><p class="resume" id="resume"></p></div>
         </div>
         <div class="mini-scene" id="mini-scene"></div>
         <div class="carrousel" id="carrousel"></div>
@@ -102,22 +103,22 @@
     <!-- 3. BIBLIOTHÈQUE -->
     <section class="ecran" id="ecran-bibliotheque" data-ecran="bibliotheque" hidden>
       <h1 class="titre grand">Ma bibliothèque</h1>
-      <p class="intro">Les paires que tu as gardées avec le cœur. Elles restent sur ce téléphone.</p>
+      <p class="intro">Les paires que tu as gardées. Elles restent sur ce téléphone.</p>
       <div class="grille" id="grille-fav"></div>
     </section>
 
     <!-- 4. MÉTHODE -->
     <section class="ecran" id="ecran-methode" data-ecran="methode" hidden>
-      <h1 class="titre grand">Notre histoire</h1>
+      <h1 class="titre grand">Méthode</h1>
       <p class="intro">Pourquoi l'élément le plus visible d'une tenue est-il celui qu'on choisit le plus vite ? Datachaussettes traite la chaussette avec le sérieux d'une maison de mode et la rigueur d'un laboratoire de données.</p>
 
-      <div class="carte-sombre">
+      <div class="carte-sombre"><img class="photo-methode" src="assets/photos/rangement.jpg" alt="Une personne range des paires de chaussettes de couleurs différentes" loading="lazy">
         <h2 class="titre">Comment ça marche</h2>
-        <ol class="etapes">
+        <ul class="etapes">
           <li><b>Collecte</b>Chaque lundi, un robot lit le catalogue public de chaque marque et crée une fiche par paire : prix, matière, hauteur, motif, lien.</li>
           <li><b>Analyse</b>L'IA regarde chaque photo, ignore le fond, isole la chaussette, en extrait les couleurs et mesure contraste, intensité et motif.</li>
           <li><b>Conseil</b>Elle place ta tenue et chaque paire sur le cercle chromatique, cherche les harmonies qui fonctionnent, tient compte de ton audace et de ton humeur, et t'explique son choix.</li>
-        </ol>
+        </ul>
       </div>
 
       <h2 class="titre moyen">Mesurer l'originalité</h2>
@@ -145,10 +146,10 @@
   </main>
 
   <nav class="onglets" aria-label="Navigation">
-    <a href="#outfit" data-ecran="outfit"><svg viewBox="0 0 24 24"><path d="M12 6a2 2 0 1 1 2-2M12 6v2l9 7H3l9-7"/></svg><span>Outfit</span></a>
-    <a href="#chaussettes" data-ecran="chaussettes"><svg viewBox="0 0 24 24"><path d="M8 3h7v9l5 4a3 3 0 0 1-3 5.5l-8-5A3 3 0 0 1 8 14z"/></svg><span>Chaussettes</span></a>
-    <a href="#bibliotheque" data-ecran="bibliotheque"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.3-8.8-8.6C1.8 8.1 3.9 4.6 7.4 4.6c1.9 0 3.3 1.1 4.6 2.8 1.3-1.7 2.7-2.8 4.6-2.8 3.5 0 5.6 3.5 4.2 6.8C19 15.7 12 20 12 20z"/></svg><span>Bibliothèque</span><em id="compteur-fav" hidden>0</em></a>
-    <a href="#methode" data-ecran="methode"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Méthode</span></a>
+    <a href="#outfit" data-ecran="outfit"><svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-1 2-2.5 3-4 3S9 5 8 3z"/></svg><span>Tenue</span></a>
+    <a href="#chaussettes" data-ecran="chaussettes"><svg viewBox="0 0 24 24"><path d="M8 2h7v11l4 4c1.5 1.5 1.5 3.5 0 5s-3.5 1.5-5 0l-6-6V2z"/><path d="M8 6h7"/></svg><span>Chaussettes</span></a>
+    <a href="#bibliotheque" data-ecran="bibliotheque"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Bibliothèque</span><em id="compteur-fav" hidden>0</em></a>
+    <a href="#methode" data-ecran="methode"><svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg><span>Méthode</span></a>
   </nav>
 </div>
 
