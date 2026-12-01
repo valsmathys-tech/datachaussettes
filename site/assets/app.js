@@ -247,6 +247,7 @@ function lancer() {
 }
 // tablette et ordinateur : les propositions sont en grille, la paire survolée passe dans le grand cadre
 const grandEcran = matchMedia('(min-width: 720px)');
+const ordinateur = matchMedia('(min-width: 1180px)');
 let indexActif = -1;
 function suivreCarrousel(force) {
   const c = $('#carrousel');
@@ -307,11 +308,19 @@ function initCatalogue() {
       zc.append(b);
     });
   };
-  const compter = () => { $('#f-ok').textContent = `Voir ${liste().length} paires`; };
+  const compter = () => { $('#f-ok').textContent = `Voir ${liste().length} paires`; if (ordinateur.matches) relancer(); };
+  // sur ordinateur, les filtres restent ouverts dans une colonne à gauche du catalogue
+  const placerFiltres = () => {
+    const d = $('#filtres');
+    if (ordinateur.matches) { if (d.open) d.close(); $('#cote').append(d); majFiltres(); d.show(); }
+    else if (d.parentElement.id === 'cote') { d.close(); document.body.append(d); }
+  };
+  ordinateur.addEventListener('change', placerFiltres);
+  placerFiltres();
   $('#ouvrir-filtres').addEventListener('click', () => { majFiltres(); compter(); $('#filtres').showModal(); });
   $('#f-ok').addEventListener('click', () => { $('#filtres').close(); relancer(); });
   $('#f-raz').addEventListener('click', () => { Object.assign(filtre, { couleur: '', marque: '', hauteur: '', tri: 'orig' }); majFiltres(); compter(); });
-  $('#filtres').addEventListener('close', relancer);
+  $('#filtres').addEventListener('close', () => { if (!ordinateur.matches) relancer(); });
   $('#filtres').addEventListener('click', (e) => { if (e.target.id === 'filtres') $('#filtres').close(); });
   fermerEnGlissant($('#filtres'));
   $('#f-texte').addEventListener('input', (e) => { filtre.texte = e.target.value.trim().toLowerCase(); relancer(); });
@@ -342,7 +351,7 @@ function rendreBibliotheque() {
   const g = $('#grille-fav'); g.innerHTML = '';
   const l = [...favoris].map((id) => parId.get(id)).filter(Boolean);
   if (!l.length) {
-    g.append(h(`<div class="vide"><img src="${PHOTO_VIDE}" alt="Des chaussettes dépareillées sur un escalier"><p>Ta bibliothèque est vide. Garde une paire pour la retrouver ici.</p><a class="bouton lime" href="#outfit">Trouver ma paire</a></div>`));
+    g.append(h(`<div class="vide"><img src="${PHOTO_VIDE}" alt="Des chaussettes dépareillées sur un escalier"><div class="vide-texte"><p>Ta bibliothèque est vide. Garde une paire pour la retrouver ici.</p><a class="bouton lime" href="#outfit">Trouver ma paire</a></div></div>`));
     return;
   }
   l.forEach((f) => g.append(carteGrille(f)));
