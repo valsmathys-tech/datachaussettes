@@ -56,14 +56,8 @@
     "pays": "Suède",
     "devise": "EUR",
     "type": "happysocks",
-    "pays_site": "fr"
-  },
-  {
-    "id": "colorfulstandard",
-    "marque": "Colorful Standard",
-    "domaine": "www.colorfulstandard.com",
-    "pays": "Danemark",
-    "devise": "EUR"
+    "pays_site": "fr",
+    "max_pages": 1000
   },
   {
     "id": "labonal",
