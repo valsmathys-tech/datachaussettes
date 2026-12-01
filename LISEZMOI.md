@@ -19,7 +19,7 @@ Ouvre `site/index.html` d'un double-clic. Tout fonctionne hors ligne, sauf les p
 
 ## Comment l'IA fonctionne
 
-1. **Collecte.** Le robot lit le catalogue public de 7 marques (Bonne Maison, Archiduchesse, Royalties, Le Slip Français, Corgi, Stance, Sock It To Me). Il garde uniquement les chaussettes vendues à l'unité, pour adultes, sans licence sportive.
+1. **Collecte.** Le robot lit le catalogue public de 10 marques (Bonne Maison, Archiduchesse, Royalties, Le Slip Français, Labonal, Corgi, Bresciani, Happy Socks, Stance, Sock It To Me). Happy Socks n’étant pas sur Shopify, le robot lit son plan du site et la fiche produit de chaque page. Il garde uniquement les chaussettes vendues à l'unité, pour adultes, sans licence sportive.
 2. **Analyse.** Pour chaque photo, l'IA ignore le fond, isole la chaussette, extrait 1 à 4 couleurs dominantes et mesure le contraste, l'intensité, la complexité du motif et la part de couleurs neutres.
 3. **Note d'originalité.** Huit mesures pondérées donnent une note brute, puis un rang de 0 à 100 dans le dataset. Quatre catégories : Classique, Affirmée, Audacieuse, Manifeste.
 4. **Recommandation.** À partir du haut, du bas, des chaussures et de l'envie (discrète, équilibrée, audacieuse), l'IA applique cinq règles de mode et propose six paires variées, chacune avec sa raison et le lien vers la boutique.
