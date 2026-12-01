@@ -384,3 +384,33 @@ dl.infos dt { color: var(--doux); }
   .catalogue { grid-template-columns: 300px minmax(0, 1fr); column-gap: 64px; }
   .carrousel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* =====================================================================
+   « Ta tenue du jour » sur tablette et ordinateur : le titre à la même
+   place que sur les autres pages, et tout l'écran visible sans défiler.
+   ===================================================================== */
+@media (min-width: 720px) {
+  main { padding-bottom: 32px; }
+  .atelier { --reste: calc(100dvh - 64px - 40px - 32px - 1.5 * clamp(56px, 7vw, 88px)); }
+  .atelier > .titre.grand { grid-column: 1 / -1; }
+  .atelier > .titre.grand br { display: none; }
+  .atelier > .scene { grid-row: 2 / span 8; height: max(360px, var(--reste)); top: 88px; }
+  .atelier .parties button { min-height: 44px; padding: 6px 8px; }
+  .atelier .nuancier { gap: 6px; margin-top: 10px; padding: 3px 0; }
+  .atelier .pastille { width: 34px; height: 34px; }
+  .atelier .pastille[aria-pressed='true']::after { inset: -4px; }
+  .atelier .etiquette { margin: 12px 0 6px; }
+  .atelier .bloc-envie .etiquette { margin-top: 12px; }
+  .atelier .segment button { min-height: 40px; }
+  .atelier .puces { gap: 6px; }
+  .atelier .puces button { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+  .atelier .plus-options { margin-top: 12px; }
+  .atelier .plus-options summary { padding: 10px 0; }
+  .atelier .cta-fixe { margin-top: 12px; }
+  .atelier .cta-fixe .bouton { min-height: 48px; }
+}
+@media (min-width: 1180px) {
+  .ecran { padding-top: 40px; }
+  .atelier { --reste: calc(100dvh - 72px - 40px - 32px - 0.95 * clamp(72px, 5.6vw, 104px) - 40px); }
+  .atelier > .scene { top: 96px; }
+}
