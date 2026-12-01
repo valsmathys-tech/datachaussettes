@@ -369,12 +369,12 @@ function rendreMethode() {
 
 /* ---------- Navigation entre écrans ---------- */
 // sur grand écran : où va le titre (dans la zone calme de la photo) et quel point de la photo garder
-const AFFICHE_CADRE = { outfit: ['bas', '55% 52%'], chaussettes: ['bas', '50% 42%', 'blanc'], bibliotheque: ['haut-droite', '50% 60%', 'blanc'], methode: ['haut-droite', '50% 10%'] };
+const AFFICHE_CADRE = { outfit: ['bas', '55% 52%'], chaussettes: ['haut-droite', '50% 0%'], bibliotheque: ['haut-droite', '50% 0%'], methode: ['haut-droite', '50% 45%'] };
 const AFFICHES = {
   outfit: ['Trouve<br>chaussette<br>à ton pied.', 'rouges-croisees', false, () => [`${actives.length} paires · ${nbMarques} marques`, `Mis à jour le ${dateFr(DATA.mise_a_jour)}`, '!Match · Ta tenue du jour']],
-  chaussettes: ['Toutes<br>les paires.', 'jambe-rose', true, () => [`Catalogue · ${actives.length} paires`, 'Originalité notée par l\'IA', '!Match · Ose la couleur']],
-  bibliotheque: ['Les bonnes<br>choses vont<br>par deux.', 'jambe-rouge', true, () => ['Ta bibliothèque', 'Gardée sur ce téléphone', `!Match · ${favoris.size} paire${favoris.size > 1 ? 's' : ''}`]],
-  methode: ['Ton look.<br>Tes chaussettes.', 'jambe-bleu', true, () => ['Dataset · Cercle d\'Itten', `${actives.length} paires lues par l\'IA`, '!Match · La méthode']],
+  chaussettes: ['Toutes<br>les paires.', 'ajourees-fauteuil', true, () => [`Catalogue · ${actives.length} paires`, 'Originalité notée par l\'IA', '!Match · Ose la couleur']],
+  bibliotheque: ['Les bonnes<br>choses vont<br>par deux.', 'draps-rouges', true, () => ['Ta bibliothèque', 'Gardée sur ce téléphone', `!Match · ${favoris.size} paire${favoris.size > 1 ? 's' : ''}`]],
+  methode: ['Ton look.<br>Tes<br>chaussettes.', 'cobalt-chaise', true, () => ['Dataset · Cercle d\'Itten', `${actives.length} paires lues par l\'IA`, '!Match · La méthode']],
 };
 const nbMarques = DATA.sources.filter((s) => s.nombre).length;
 let ecranActuel = null;
