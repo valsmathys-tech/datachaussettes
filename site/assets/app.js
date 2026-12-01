@@ -9,7 +9,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const img = (src, w = 500) => `${src}?width=${w}`;
+const img = (src, w = 500) => `${src}${src.includes('?') ? '&' : '?'}width=${w}`;
 const prix = (f) => (f.prix == null ? '' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: f.devise || 'EUR' }).format(f.prix));
 const dateFr = (iso, court) => new Date(iso).toLocaleDateString('fr-FR', court ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'long', year: 'numeric' });
 const stocker = { lire(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ecrire(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -171,24 +171,8 @@ function roue(info, taille = 110) {
   return `<svg class="roue" viewBox="-6 -6 132 132" width="${taille}" height="${taille}" role="img" aria-label="Cercle chromatique">${CERCLE.map((_, i) => arc(i)).join('')}<circle cx="${c}" cy="${c}" r="${r - 1}" fill="var(--fond-roue, #f7f6f2)"/>${marques}</svg>`;
 }
 
-/* ---------- Photos de la marque ---------- */
-const PHOTO = (n) => `assets/photos/${n}.jpg`;
-// point à garder visible quel que soit le recadrage : les chaussettes (x, y en % de la photo)
-const FOCUS = { 'rouges-croisees': [55, 52], 'roses-vernis': [45, 45], 'draps-rouges': [45, 55], 'cobalt-chaise': [62, 55], escalier: [58, 50],
-  rangement: [50, 82], 'ajourees-fauteuil': [50, 50], 'rouges-retrousse': [40, 65] };
-const cadre = (n) => { const [x, y] = FOCUS[n] || [38, 42]; return `object-position:${x}% ${y}%`; };
-const SERIE = [['jambe-rouge', 355], ['jambe-orange', 24], ['jambe-jaune', 50], ['jambe-vert', 140], ['jambe-bleu', 226], ['jambe-violet', 272], ['jambe-rose', 328]];
-function teinte(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
-  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-  let hh = 0; if (d) hh = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: (hh * 60 + 360) % 360, s, l };
-}
-function photoSerie(hex) {
-  const t = teinte(hex);
-  if (t.s < 0.22 || t.l < 0.12 || t.l > 0.9 || (t.h > 12 && t.h < 48 && t.l < 0.4)) return t.l > 0.55 ? 'ajourees-fauteuil' : 'rangement';
-  return SERIE.reduce((m, x) => { const dd = Math.min(Math.abs(t.h - x[1]), 360 - Math.abs(t.h - x[1])); return dd < m[1] ? [x[0], dd] : m; }, ['', 999])[0];
-}
+/* ---------- Une seule photo de la marque : la bibliothèque vide ---------- */
+const PHOTO_VIDE = 'assets/photos/escalier.jpg';
 
 /* ---------- Écran 1 : Décris ton outfit ---------- */
 const tenue = Object.assign({ haut: '#e6dcc6', bas: '#1b2547', chaussures: '#16171a', envie: 'equilibree', humeur: '', motifs: false, hauteur: '', budget: 0 }, stocker.lire('datachaussettes-tenue', {}));
@@ -241,31 +225,45 @@ function initAtelier() {
   $('#carrousel').addEventListener('scroll', () => requestAnimationFrame(suivreCarrousel), { passive: true });
   majAtelier();
 }
+let lanceA = 0;
 function lancer() {
+  lanceA = Date.now();
   propositions = recommander(actives, tenue, 6);
   const c = $('#carrousel');
   c.innerHTML = '';
   if (!propositions.length) c.append(h('<p class="vide">Pas encore de match. Élargis le budget ou la hauteur dans « Plus d\'options ».</p>'));
-  propositions.forEach((r, i) => c.append(carteReco(r, i + 1)));
+  propositions.forEach((r, i) => {
+    const el = carteReco(r, i + 1);
+    const choisir = () => { if (grandEcran.matches && Date.now() - lanceA > 800) suivreCarrousel(i); };
+    el.addEventListener('mouseenter', choisir); el.addEventListener('focusin', choisir);
+    c.append(el);
+  });
+  indexActif = -1;
   $('#points').innerHTML = propositions.map(() => '<i></i>').join('');
   $('#resume').textContent = `${ENVIES[tenue.envie].nom}${tenue.humeur ? ' · ' + HUMEURS[tenue.humeur].nom.toLowerCase() : ''} · ${nomCouleur(tenue.haut)}, ${nomCouleur(tenue.bas)}, ${nomCouleur(tenue.chaussures)}`;
   c.scrollLeft = 0;
   afficherResultats(true);
-  suivreCarrousel(true);
+  suivreCarrousel(grandEcran.matches ? 0 : true);
 }
+// tablette et ordinateur : les propositions sont en grille, la paire survolée passe dans le grand cadre
+const grandEcran = matchMedia('(min-width: 720px)');
 let indexActif = -1;
 function suivreCarrousel(force) {
   const c = $('#carrousel');
   const cartes = $$('.carte', c);
-  if (!cartes.length) { $('#mini-scene').innerHTML = `<img src="${PHOTO('escalier')}" style="${cadre('escalier')}" alt="">`; return; }
-  const i = Math.round(c.scrollLeft / (cartes[0].offsetWidth + 12));
+  if (!cartes.length) { $('#mini-scene').hidden = true; return; }
+  $('#mini-scene').hidden = false;
+  const i = typeof force === 'number' ? force : grandEcran.matches ? Math.max(indexActif, 0) : Math.round(c.scrollLeft / (cartes[0].offsetWidth + 12));
   if (i === indexActif && force !== true) return;
   indexActif = Math.max(0, Math.min(i, cartes.length - 1));
+  cartes.forEach((x, k) => x.classList.toggle('active', k === indexActif));
   const r = propositions[indexActif];
   $$('#points i').forEach((p, k) => p.classList.toggle('actif', k === indexActif));
   const hex = r.fiche.analyse.palette[0].hex;
-  $('#mini-scene').innerHTML = `<img src="${PHOTO(photoSerie(hex))}" style="${cadre(photoSerie(hex))}" alt="Une chaussette ${esc(nomCouleur(hex))} portée avec un mocassin noir">` + roue(r.cercle, 84) +
-    `<div class="tags"><span>${esc(r.fiche.marque)} · ${prix(r.fiche)}</span><span>${esc(nomCouleur(hex))}</span><span class="m">Match · ${esc(r.regle)}</span></div>`;
+  const pal = r.fiche.analyse.palette;
+  $('#mini-scene').innerHTML = `<img src="${img(r.fiche.image, 900)}" alt="${esc(r.fiche.nom)}, ${esc(r.fiche.marque)}">` + roue(r.cercle, 84) +
+    `<div class="tags"><span>${esc(r.fiche.marque)} · ${prix(r.fiche)}</span><span>${esc(nomCouleur(hex))}</span><span class="m">Match · ${esc(r.regle)}</span></div>` +
+    `<div class="nuances">${pal.map((p) => `<span style="background:${p.hex};flex:${p.part}"></span>`).join('')}</div>`;
 }
 async function partager() {
   const lien = `${location.origin}${location.pathname}#tenue=${[tenue.haut, tenue.bas, tenue.chaussures].map((x) => x.slice(1)).join('-')}-${tenue.envie}`;
@@ -344,7 +342,7 @@ function rendreBibliotheque() {
   const g = $('#grille-fav'); g.innerHTML = '';
   const l = [...favoris].map((id) => parId.get(id)).filter(Boolean);
   if (!l.length) {
-    g.append(h(`<div class="vide"><img src="${PHOTO('escalier')}" style="${cadre('escalier')}" alt="Des chaussettes dépareillées sur un escalier"><p>Ta bibliothèque est vide. Garde une paire pour la retrouver ici.</p><a class="bouton lime" href="#outfit">Trouver ma paire</a></div>`));
+    g.append(h(`<div class="vide"><img src="${PHOTO_VIDE}" alt="Des chaussettes dépareillées sur un escalier"><p>Ta bibliothèque est vide. Garde une paire pour la retrouver ici.</p><a class="bouton lime" href="#outfit">Trouver ma paire</a></div>`));
     return;
   }
   l.forEach((f) => g.append(carteGrille(f)));
@@ -368,15 +366,7 @@ function rendreMethode() {
 }
 
 /* ---------- Navigation entre écrans ---------- */
-// sur grand écran : où va le titre (dans la zone calme de la photo) et quel point de la photo garder
-const AFFICHE_CADRE = { outfit: ['bas', '55% 52%'], chaussettes: ['haut-droite', '50% 0%'], bibliotheque: ['haut-droite', '50% 0%'], methode: ['haut-droite', '50% 45%'] };
-const AFFICHES = {
-  outfit: ['Trouve<br>chaussette<br>à ton pied.', 'rouges-croisees', false, () => [`${actives.length} paires · ${nbMarques} marques`, `Mis à jour le ${dateFr(DATA.mise_a_jour)}`, '!Match · Ta tenue du jour']],
-  chaussettes: ['Toutes<br>les paires.', 'ajourees-fauteuil', true, () => [`Catalogue · ${actives.length} paires`, 'Originalité notée par l\'IA', '!Match · Ose la couleur']],
-  bibliotheque: ['Les bonnes<br>choses vont<br>par deux.', 'draps-rouges', true, () => ['Ta bibliothèque', 'Gardée sur ce téléphone', `!Match · ${favoris.size} paire${favoris.size > 1 ? 's' : ''}`]],
-  methode: ['Ton look.<br>Tes<br>chaussettes.', 'cobalt-chaise', true, () => ['Dataset · Cercle d\'Itten', `${actives.length} paires lues par l\'IA`, '!Match · La méthode']],
-};
-const nbMarques = DATA.sources.filter((s) => s.nombre).length;
+const ECRANS = ['outfit', 'chaussettes', 'bibliotheque', 'methode'];
 let ecranActuel = null;
 function router() {
   const hash = location.hash.replace('#', '');
@@ -388,7 +378,7 @@ function router() {
     montrer('outfit'); majAtelier(); lancer(); history.pushState(null, '', '#resultats');
     return;
   }
-  const ecran = hash === 'resultats' ? 'outfit' : (AFFICHES[hash] ? hash : 'outfit');
+  const ecran = hash === 'resultats' ? 'outfit' : (ECRANS.includes(hash) ? hash : 'outfit');
   montrer(ecran);
   if (ecran === 'outfit') afficherResultats(hash === 'resultats' && propositions.length > 0);
 }
@@ -396,13 +386,6 @@ function montrer(ecran) {
   if (ecran !== ecranActuel) {
     $$('.ecran').forEach((s) => { s.hidden = s.dataset.ecran !== ecran; });
     $$('.onglets a').forEach((a) => { if (a.dataset.ecran === ecran) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    const [titreA, photoA, clair, tagsA] = AFFICHES[ecran], encre = clair ? 'noir' : 'blanc';
-    $('.affiche').classList.toggle('clair', clair);
-    $('.affiche-logo').src = `assets/logo-${encre}.svg`;
-    $('#affiche-titre').innerHTML = titreA;
-    $('#affiche-photo').src = PHOTO(photoA); $('#affiche-photo').style.objectPosition = AFFICHE_CADRE[ecran][1];
-    $('.affiche').classList.toggle('haut-droite', AFFICHE_CADRE[ecran][0] === 'haut-droite');
-    $('#affiche-tags').innerHTML = tagsA().map((l) => l[0] === '!' ? `<span class="m">${esc(l.slice(1))}</span>` : `<span>${esc(l)}</span>`).join('');
     ecranActuel = ecran;
     window.scrollTo(0, 0);
   }

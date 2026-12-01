@@ -1,7 +1,7 @@
 /* DATACHAUSSETTES — pensé d'abord pour le téléphone, comme une application.
    Identité : coton #F4F4EF, encre #111111, gris #D5D5D5, lime #D4FF00 réservé au « Match » et à l'action principale.
    Typo : Söhne demi-gras pour les titres (Roboto Flex 600 en attendant), IBM Plex Mono pour les étiquettes data.
-   Sur grand écran, l'application se place à droite d'une affiche photo dans le cadre de la marque. */
+   Trois mises en page : téléphone (onglets en bas), tablette (720 px et plus) et ordinateur (1180 px et plus). Pas de photo de marque, sauf la bibliothèque vide. */
 :root {
   --fond: #f4f4ef;
   --papier: #ffffff;
@@ -41,7 +41,6 @@ button { background: none; border: 0; cursor: pointer; }
 .tags span.m { background: var(--lime); }
 
 /* ---------- Coque de l'application ---------- */
-.affiche { display: none; }
 .app { min-height: 100dvh; background: var(--fond); position: relative; }
 .barre-haut { position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; padding: calc(var(--haut) + 14px) var(--gouttiere) 14px; background: rgba(244, 244, 239, 0.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--ligne); }
 .maj { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--doux); }
@@ -113,9 +112,18 @@ input[type=range] { width: 100%; accent-color: var(--noir); height: 32px; }
 .retour { flex: none; width: 44px; height: 44px; border: 1.5px solid var(--noir); border-radius: 50%; font-size: 20px; }
 .resultats-tete .titre { font-size: 38px; }
 .resume { font-size: 13px; color: var(--doux); margin-top: 6px; }
-/* La paire mise en situation : une photo de la série couleur, dans le cadre de la marque */
-.mini-scene { position: relative; margin: 16px calc(-1 * var(--gouttiere)) 0; aspect-ratio: 4 / 3; overflow: hidden; background: var(--gris); }
-.mini-scene > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+/* La paire du Match : la photo de la marque, en entier, sur blanc, avec les couleurs lues par l'IA */
+.mini-scene { position: relative; margin: 16px calc(-1 * var(--gouttiere)) 0; aspect-ratio: 4 / 3; overflow: hidden; background: #fff; border-bottom: 1px solid var(--ligne); }
+.mini-scene > img { position: absolute; inset: 6% 6% 14%; width: 88%; height: 80%; object-fit: contain; }
+.nuances { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; display: flex; }
+.nuances span { display: block; height: 100%; }
+.mini-scene .tags { bottom: 22px !important; }
+/* sur téléphone, la carte montre déjà la photo : le cadre du Match devient un bandeau (cercle, étiquettes, couleurs) */
+@media (max-width: 719px) {
+  .mini-scene { aspect-ratio: auto; height: 124px; background: var(--papier); }
+  .mini-scene > img { display: none; }
+  .mini-scene .roue { width: 84px; height: 84px; top: 14px; }
+}
 .mini-scene .tags { position: absolute; left: var(--gouttiere); bottom: 12px; }
 .mini-scene .roue { position: absolute; right: var(--gouttiere); top: 12px; --fond-roue: var(--fond); background: var(--fond); border-radius: 50%; }
 .carrousel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 14px calc(-1 * var(--gouttiere)) 0; padding: 0 var(--gouttiere); scroll-padding: 0 var(--gouttiere); }
@@ -162,7 +170,7 @@ input[type=range] { width: 100%; accent-color: var(--noir); height: 32px; }
 .grille .carte .nom { font-size: 13px; }
 .grille .coeur { width: 34px; height: 34px; }
 .vide { grid-column: 1 / -1; text-align: center; padding: 24px 0 40px; color: var(--doux); }
-.vide img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; margin-bottom: 16px; }
+.vide img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 58% 50%; margin-bottom: 16px; }
 .vide .bouton { margin-top: 16px; }
 .intro { font-size: 15px; color: #3a3a37; margin-bottom: 16px; }
 .retiree { opacity: .5; }
@@ -200,8 +208,7 @@ dl.infos dt { color: var(--doux); }
 .fiche .actions .coeur { position: static; width: 52px; height: 52px; border: 1.5px solid var(--noir); }
 
 /* ---------- Méthode ---------- */
-.carte-sombre { background: var(--noir); color: var(--fond); margin: 8px calc(-1 * var(--gouttiere)) 0; padding: 0 var(--gouttiere) 24px; }
-.photo-methode { margin: 0 calc(-1 * var(--gouttiere)) 20px; width: calc(100% + 2 * var(--gouttiere)); max-width: none; aspect-ratio: 1; object-fit: cover; object-position: 50% 82%; }
+.carte-sombre { background: var(--noir); color: var(--fond); margin: 8px calc(-1 * var(--gouttiere)) 0; padding: 24px var(--gouttiere); }
 .carte-sombre .titre { font-size: 30px; }
 .etapes { list-style: none; display: grid; gap: 16px; margin-top: 16px; }
 .etapes li { border-top: 1px solid rgba(244,244,239,0.25); padding-top: 10px; font-size: 14px; color: #cfcfca; }
@@ -219,30 +226,6 @@ dl.infos dt { color: var(--doux); }
 
 .toast { position: fixed; z-index: 60; left: 50%; bottom: calc(var(--onglets) + 16px); transform: translateX(-50%); background: var(--noir); color: var(--fond); padding: 10px 16px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; animation: entree .2s; }
 
-/* ---------- Grand écran : l'application à côté d'une affiche dans le cadre de la marque ---------- */
-@media (min-width: 900px) {
-  :root { --largeur-app: 480px; --gauche-app: calc(100vw - 480px); --gouttiere: 24px; }
-  body { background: var(--noir); }
-  .affiche { display: block; position: fixed; inset: 0 480px 0 0; background: var(--noir); color: var(--fond); overflow: hidden; }
-  .affiche-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .4s; }
-  .affiche-logo { position: absolute; left: 48px; top: 44px; width: min(420px, 40%); }
-  .affiche .titre { position: absolute; left: 48px; bottom: 150px; font-size: clamp(44px, 4.6vw, 96px); line-height: 0.92; text-shadow: 0 2px 30px rgba(0,0,0,0.18); }
-  .affiche-tags { position: absolute; left: 48px; bottom: 44px; font-size: 13px; }
-  .affiche.clair .titre { color: var(--noir); text-shadow: none; }
-  .affiche.haut-droite .titre { top: 130px; bottom: auto; left: auto; right: 48px; text-align: right; font-size: clamp(36px, 3.8vw, 76px); }
-  .app { margin-left: auto; width: 480px; }
-  .barre-haut .logo { visibility: hidden; }
-  .scene { height: 280px; }
-  dialog.panneau { inset: auto 0 0 auto; margin: 0; width: 480px; }
-  .toast { left: calc(100vw - 240px); }
-}
-@media (min-width: 1400px) {
-  :root { --largeur-app: 560px; --gauche-app: calc(100vw - 560px); }
-  .affiche { right: 560px; }
-  .app, dialog.panneau { width: 560px; }
-  .toast { left: calc(100vw - 280px); }
-  .grille { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @media (max-width: 360px) {
   .parties b { font-size: 12px; }
   .segment button { font-size: 10px; letter-spacing: 0.02em; }
@@ -260,3 +243,109 @@ dl.infos dt { color: var(--doux); }
 .harmonies b, .humeurs b { display: block; font-family: var(--titre); font-variation-settings: 'opsz' 144; font-weight: 600; font-size: 17px; line-height: 1.05; text-transform: uppercase; margin-bottom: 4px; }
 .bloc-humeur .etiquette span { text-transform: none; letter-spacing: 0; font-family: var(--texte); }
 @media (max-width: 380px) { .harmonies, .humeurs { grid-template-columns: 1fr; } .roue-methode { flex-direction: column; align-items: flex-start; } }
+
+/* =====================================================================
+   TABLETTE (720 px et plus) : la navigation monte dans la barre du haut,
+   l'atelier passe sur deux colonnes, les propositions en grille.
+   ===================================================================== */
+@media (min-width: 720px) {
+  :root { --gouttiere: 32px; --onglets: 0px; --max: 1040px; }
+  body { font-size: 16px; }
+  .barre-haut { height: 64px; padding: 0 var(--gouttiere); }
+  .logo img { height: 17px; }
+  .maj { display: none; }
+  .onglets { top: 0; bottom: auto; left: auto; right: var(--gouttiere); width: auto; height: 64px; padding: 0; display: flex; gap: 26px; background: none; color: var(--doux); }
+  .onglets a { flex-direction: row; gap: 7px; padding: 0; font-size: 11px; }
+  .onglets svg { width: 18px; height: 18px; }
+  .onglets a:hover { color: var(--noir); }
+  .onglets a[aria-current='page'] { color: var(--noir); }
+  .onglets a[aria-current='page']::before { top: auto; bottom: 0; left: 0; right: 0; }
+  .onglets em { position: static; margin-left: 2px; }
+  main { padding-bottom: 72px; }
+  .ecran { max-width: var(--max); margin: 0 auto; padding-top: 40px; }
+  .titre.grand { font-size: clamp(56px, 7vw, 88px); margin-bottom: 28px; }
+  .intro { font-size: 17px; max-width: 640px; }
+  .cta-fixe { position: static; }
+
+  /* Atelier : la silhouette à gauche, les réglages à droite */
+  .atelier { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+  .atelier > * { grid-column: 2; }
+  .atelier > .titre.grand { grid-column: 2; }
+  .atelier > .scene { grid-column: 1; grid-row: 1 / span 8; position: sticky; top: 88px; margin: 0; height: min(68vh, 620px); }
+  .atelier > .parties { margin-top: 0; }
+  .nuancier { flex-wrap: wrap; overflow: visible; margin: 14px 0 0; padding: 5px 0; }
+  .puces.defile { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+
+  /* Résultats : la paire en grand, les autres propositions en grille */
+  .resultats-tete .titre { font-size: 56px; }
+  .resume { font-size: 15px; }
+  .mini-scene { margin: 24px 0 0; aspect-ratio: 16 / 9; border: 1px solid var(--ligne); }
+  .mini-scene > img { inset: 6% 20% 12%; width: 60%; height: 82%; }
+  .mini-scene .tags { left: 20px; font-size: 12px; }
+  .mini-scene .roue { right: 20px; top: 20px; }
+  .carrousel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; overflow: visible; margin: 16px 0 0; padding: 0; }
+  .carrousel .carte { width: auto; transition: border-color .2s; }
+  .carrousel .carte.active { border-color: var(--noir); box-shadow: inset 0 -4px 0 var(--lime); }
+  .points { display: none; }
+  .deux-boutons { max-width: 520px; }
+
+  /* Catalogue et bibliothèque */
+  .grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .recherche { max-width: 640px; }
+  .vide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; text-align: left; padding: 8px 0 40px; }
+  .vide img { margin: 0; max-height: 64vh; width: auto; justify-self: end; }
+  .vide p { font-size: 22px; color: var(--noir); }
+  .vide .bouton { max-width: 320px; }
+  p.vide { display: block; }
+
+  /* Méthode : une colonne de lecture, des grilles plus larges */
+  #ecran-methode > p, #ecran-methode > .titre.moyen { max-width: 720px; }
+  .titre.moyen { font-size: 34px; margin-top: 56px; }
+  .carte-sombre { margin: 16px 0 0; padding: 40px; }
+  .carte-sombre .titre { font-size: 40px; }
+  .etapes { grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .cats { grid-template-columns: repeat(4, 1fr); }
+  .harmonies, .humeurs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .criteres { grid-template-columns: 1fr 1fr; column-gap: 32px; }
+
+  /* Panneaux : au centre de l'écran */
+  dialog.panneau { inset: 0; margin: auto; max-width: 640px; max-height: 88dvh; padding: 24px 32px; }
+  dialog.panneau[open] { animation: apparait .22s ease-out; }
+  @keyframes apparait { from { opacity: 0; transform: translateY(12px); } }
+  .poignee { display: none; }
+  .panneau-actions, .fiche .actions { bottom: -24px; margin: 22px -32px -24px; padding: 14px 32px; }
+  .fiche .photo-fiche { margin: 0 -32px; }
+  .toast { bottom: 24px; }
+}
+
+/* =====================================================================
+   ORDINATEUR (1180 px et plus) : plus large, la paire du Match reste
+   visible à gauche pendant qu'on parcourt les propositions à droite.
+   ===================================================================== */
+@media (min-width: 1180px) {
+  :root { --gouttiere: 48px; --max: 1320px; }
+  .barre-haut { height: 72px; }
+  .onglets { height: 72px; gap: 36px; }
+  .onglets a { font-size: 12px; }
+  .maj { display: block; position: absolute; left: 50%; transform: translateX(-50%); }
+  .ecran { padding-top: 56px; }
+  .titre.grand { font-size: clamp(80px, 7vw, 120px); }
+  .atelier { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 64px; }
+  .atelier > .scene { top: 96px; height: min(72vh, 720px); }
+
+  .resultats { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 48px; align-items: start; }
+  .resultats > * { grid-column: 2; }
+  .resultats > .resultats-tete { grid-column: 1 / -1; }
+  .resultats > .mini-scene { grid-column: 1; grid-row: 2 / span 4; position: sticky; top: 96px; aspect-ratio: 4 / 5; margin-top: 24px; }
+  .mini-scene > img { inset: 8% 8% 14%; width: 84%; height: 78%; }
+  .carrousel { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; }
+
+  .grille { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+  .harmonies { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .humeurs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fiche { max-width: 1000px; }
+  .fiche .contenu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
+  .fiche .contenu > * { grid-column: 2; }
+  .fiche .photo-fiche { grid-column: 1; grid-row: 1 / span 12; margin: 0; position: sticky; top: 0; aspect-ratio: 1; }
+  .fiche .actions { grid-column: 1 / -1; }
+}

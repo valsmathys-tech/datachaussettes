@@ -48,5 +48,29 @@
     "domaine": "www.sockittome.com",
     "pays": "États-Unis",
     "devise": "USD"
+  },
+  {
+    "id": "happysocks",
+    "marque": "Happy Socks",
+    "domaine": "www.happysocks.com",
+    "pays": "Suède",
+    "devise": "EUR",
+    "type": "happysocks",
+    "pays_site": "fr",
+    "max_pages": 1000
+  },
+  {
+    "id": "labonal",
+    "marque": "Labonal",
+    "domaine": "www.labonal.fr",
+    "pays": "France",
+    "devise": "EUR"
+  },
+  {
+    "id": "bresciani",
+    "marque": "Bresciani",
+    "domaine": "www.bresciani.it",
+    "pays": "Italie",
+    "devise": "EUR"
   }
 ]
