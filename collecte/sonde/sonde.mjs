@@ -1,14 +1,14 @@
-// Sonde temporaire n°2 : Happy Socks expose-t-il un catalogue public lisible (en respectant robots.txt) ?
+// Sonde temporaire n°3 : plan du site Happy Socks et données produit (ld+json)
 const A = { 'user-agent': 'DatachaussettesBot/1.0 (projet etudiant ; catalogue public)' };
-async function voir(u, n = 600) {
-  try { const r = await fetch(u, { headers: A, redirect: 'follow' }); const t = await r.text();
-    console.log(`\n### ${u} -> ${r.status} ${r.url} ${t.length} car. type=${r.headers.get('content-type')}`);
-    console.log(t.slice(0, n).replace(/\s+/g, ' '));
-    const m = t.match(/__NEXT_DATA__|application\/ld\+json|centra|shopify|magento|demandware|algolia/gi); console.log('INDICES', [...new Set(m || [])].join(','));
-    return t;
-  } catch (e) { console.log(`### ${u} ERREUR ${e.message}`); }
+const get = async (u) => { const r = await fetch(u, { headers: A }); return [r.status, await r.text()]; };
+const [, robots] = await get('https://www.happysocks.com/robots.txt');
+const sm = robots.split('\n').filter((l) => /sitemap/i.test(l)); console.log('SITEMAPS', sm.join(' | '));
+console.log('DISALLOW *', robots.split('User-agent: *')[1]?.slice(0, 600).replace(/\s+/g, ' '));
+for (const l of sm.slice(0, 3)) {
+  const u = l.split(/:\s*/).slice(1).join(':').trim(); const [st, t] = await get(u);
+  console.log(`\n### ${u} ${st} ${t.length}`); console.log(t.slice(0, 800).replace(/\s+/g, ' '));
+  const locs = [...t.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]); console.log('LOCS', locs.length, locs.slice(0, 15).join(' '));
 }
-await voir('https://www.happysocks.com/robots.txt', 2000);
-await voir('https://www.happysocks.com/sitemap.xml', 1500);
-const t = (await voir('https://www.happysocks.com/fr/', 300)) || '';
-const ld = t.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/); if (ld) console.log('LD', ld[1].slice(0, 1000));
+const [, fr] = await get('https://www.happysocks.com/fr/');
+for (const m of fr.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) console.log('LD-ACCUEIL', m[1].slice(0, 500));
+const liens = [...new Set([...fr.matchAll(/href="(\/fr\/[^"#?]+)"/g)].map((m) => m[1]))]; console.log('LIENS', liens.length, liens.slice(0, 80).join(' '));
