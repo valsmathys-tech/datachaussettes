@@ -1,0 +1,13 @@
+name: Sonde marques
+on:
+  push:
+    branches: [marques-site]
+    paths: ['collecte/sonde/**']
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node collecte/sonde/sonde.mjs www.happysocks.com happysocks.com www.londonsockcompany.com www.pantherella.com www.mes-chaussettes-rouges.com www.labonal.fr www.bleuforet.fr www.dore-dore.fr bombas.com www.drakes.com www.sunspel.com colorful-standard.com www.colorfulstandard.com organicbasics.com www.chaussettes-orphelines.com www.marcoliani.com www.bresciani.it www.americanvintage-store.com www.mazarin.fr www.bonnemaison.fr
