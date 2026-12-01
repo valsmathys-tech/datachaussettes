@@ -60,7 +60,7 @@ async function catalogueHappySocks(source) {
   const produits = [];
   let lues = 0;
   for (const url of urls) {
-    if (produits.length >= MAX_PAR_SOURCE * 1.5 || lues >= (source.max_pages || 450)) break;
+    if (produits.filter((x) => x.variants[0].available && estUneChaussette(x, source)).length >= MAX_PAR_SOURCE || lues >= (source.max_pages || 450)) break;
     lues++;
     try {
       const page = await fetch(url, { headers: { 'user-agent': AGENT } });
