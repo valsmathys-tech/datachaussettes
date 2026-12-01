@@ -9,7 +9,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const img = (src, w = 500) => `${src}?width=${w}`;
+const img = (src, w = 500) => `${src}${src.includes('?') ? '&' : '?'}width=${w}`;
 const prix = (f) => (f.prix == null ? '' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: f.devise || 'EUR' }).format(f.prix));
 const dateFr = (iso, court) => new Date(iso).toLocaleDateString('fr-FR', court ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'long', year: 'numeric' });
 const stocker = { lire(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ecrire(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };

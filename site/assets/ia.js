@@ -169,7 +169,7 @@ function lireFiche(p, source) {
     nom: p.title.trim(),
     prix: isFinite(prix) ? prix : null,
     devise: source.devise,
-    lien: `https://${source.domaine}/products/${p.handle}`,
+    lien: p.lien || `https://${source.domaine}/products/${p.handle}`,
     image,
     description: description.slice(0, 220),
     matiere: trouver(MATIERES, tout, 'non précisée'),

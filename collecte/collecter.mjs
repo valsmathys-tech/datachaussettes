@@ -37,6 +37,7 @@ async function lireJson(fichier, defaut) {
 
 /* ---------- 1. Catalogue d'une boutique ---------- */
 async function catalogue(source) {
+  if (source.type === 'happysocks') return catalogueHappySocks(source);
   let produits = [];
   for (let page = 1; page <= 8; page++) {
     const url = `https://${source.domaine}/products.json?limit=250&page=${page}`;
@@ -50,11 +51,44 @@ async function catalogue(source) {
   return produits;
 }
 
+/* Happy Socks n'est pas sur Shopify : on lit son plan du site (autorisé par son robots.txt),
+   puis la fiche « Product » (schema.org) de chaque page produit, jusqu'à avoir assez de chaussettes. */
+async function catalogueHappySocks(source) {
+  const r = await fetch(`https://${source.domaine}/${source.pays_site}/sitemaps/products`, { headers: { 'user-agent': AGENT } });
+  if (!r.ok) throw new Error(`${source.marque} : plan du site ${r.status}`);
+  const urls = [...(await r.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  const produits = [];
+  let lues = 0;
+  for (const url of urls) {
+    if (produits.length >= MAX_PAR_SOURCE * 1.5 || lues >= (source.max_pages || 450)) break;
+    lues++;
+    try {
+      const page = await fetch(url, { headers: { 'user-agent': AGENT } });
+      if (!page.ok) continue;
+      const html = await page.text();
+      const blocs = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => { try { return JSON.parse(m[1]); } catch { return null; } });
+      const p = blocs.find((b) => b && b['@type'] === 'Product');
+      if (!p || !p.offers) continue;
+      const images = (Array.isArray(p.image) ? p.image : [p.image]).filter(Boolean);
+      const photo = images.find((x) => /_S\.png$/i.test(x)) || images[0];
+      if (!photo) continue;
+      produits.push({
+        id: p.sku, title: p.name, handle: p.sku, product_type: p.category?.name || '', tags: [p.color || ''],
+        body_html: `${p.description || ''} ${p.material || ''}`, images: [{ src: photo }], lien: url,
+        variants: [{ price: String(p.offers.price), available: /InStock/i.test(p.offers.availability || '') }],
+        updated_at: null,
+      });
+    } catch { /* page suivante */ }
+    await pause(PAUSE_MS);
+  }
+  return produits;
+}
+
 /* ---------- 3. Analyse d'une photo ---------- */
 let sharp = null;
 async function analyserImage(src) {
   if (!sharp) sharp = (await import('sharp')).default;
-  const r = await fetch(`${src}?width=240`, { headers: { 'user-agent': AGENT } });
+  const r = await fetch(`${src}${src.includes('happysocks.com') ? '?format=pjpg&width=240' : '?width=240'}`, { headers: { 'user-agent': AGENT } });
   if (!r.ok) throw new Error(`image ${r.status}`);
   const tampon = Buffer.from(await r.arrayBuffer());
   const { data, info } = await sharp(tampon).resize({ width: 120 }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -69,6 +103,7 @@ async function collecterEnLigne(sources, cache) {
     try {
       const produits = (await catalogue(source))
         .filter((p) => estUneChaussette(p, source))
+        .filter((p) => !source.filtre || new RegExp(source.filtre, 'i').test(`${p.product_type || ''} ${(p.tags || []).join(' ')}`))
         .filter((p) => p.variants.some((v) => v.available))
         .slice(0, MAX_PAR_SOURCE);
       for (const p of produits) {
@@ -122,7 +157,20 @@ function versCsv(fiches) {
 }
 
 async function main() {
-  const sources = await lireJson(path.join(ICI, 'sources.json'), []);
+  let sources = await lireJson(path.join(ICI, 'sources.json'), []);
+  // Essai sans rien enregistrer : ESSAI=id1,id2 node collecte/collecter.mjs
+  if (process.env.ESSAI) {
+    sources = sources.filter((s) => process.env.ESSAI.split(',').includes(s.id));
+    const { resultats, erreurs } = await collecterEnLigne(sources, {});
+    for (const s of sources) {
+      const l = resultats.filter((f) => f.marque === s.marque);
+      const unies = l.filter((f) => f.analyse.nb_couleurs <= 1 || f.analyse.complexite < 0.15).length;
+      console.log(`ESSAI ${s.marque} : ${l.length} paires, dont ${unies} presque unies`);
+      l.slice(0, 12).forEach((f) => console.log(`   - ${f.nom} | ${f.prix} ${f.devise} | ${f.hauteur} | ${f.matiere} | couleurs ${f.analyse.nb_couleurs} | ${f.image}`));
+    }
+    console.log(erreurs.slice(0, 10).join('\n'));
+    return;
+  }
   const ancien = await lireJson(FICHIER_SITE, { chaussettes: [] });
   const anciennes = Object.fromEntries(ancien.chaussettes.map((f) => [f.id, f]));
   const cache = Object.fromEntries(ancien.chaussettes.map((f) => [f.image, f.analyse]));

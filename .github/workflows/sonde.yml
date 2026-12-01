@@ -2,7 +2,7 @@ name: Sonde marques
 on:
   push:
     branches: [marques-site]
-    paths: ['collecte/sonde/**']
+    paths: ['collecte/**']
 jobs:
   sonde:
     runs-on: ubuntu-latest
@@ -10,4 +10,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node collecte/sonde/sonde.mjs
+      - run: npm install --no-audit --no-fund
+      - run: node collecte/collecter.mjs
+        env:
+          ESSAI: happysocks,colorfulstandard,labonal,bresciani
+          PAUSE: '300'
