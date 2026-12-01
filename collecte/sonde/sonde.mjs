@@ -1,18 +1,14 @@
-// Sonde temporaire : quelles boutiques exposent un catalogue Shopify lisible ?
-import IA from '../../site/assets/ia.js';
-const D = process.argv.slice(2);
-const UNI = /\b(uni|unie|plain|solid|essential|classic|basic|ribbed|côtel[ée]e?|rib)\b/i;
-for (const d of D) {
-  try {
-    let all = [];
-    for (let p = 1; p <= 4; p++) {
-      const r = await fetch(`https://${d}/products.json?limit=250&page=${p}`, { headers: { 'user-agent': 'DatachaussettesBot/1.0 (projet etudiant ; catalogue public)', accept: 'application/json' } });
-      if (!r.ok) { console.log(`${d} | HTTP ${r.status}`); all = null; break; }
-      const j = await r.json(); if (!j.products?.length) break; all = all.concat(j.products);
-    }
-    if (!all) continue;
-    const ch = all.filter((x) => IA.estUneChaussette(x, {})).filter((x) => x.variants.some((v) => v.available));
-    const uni = ch.filter((x) => UNI.test(`${x.title} ${(x.tags || []).join(' ')}`));
-    console.log(`${d} | produits ${all.length} | chaussettes dispo ${ch.length} | unies ${uni.length} | ex: ${ch.slice(0, 4).map((x) => x.title).join(' / ')}`);
-  } catch (e) { console.log(`${d} | ERREUR ${e.message}`); }
+// Sonde temporaire n°2 : Happy Socks expose-t-il un catalogue public lisible (en respectant robots.txt) ?
+const A = { 'user-agent': 'DatachaussettesBot/1.0 (projet etudiant ; catalogue public)' };
+async function voir(u, n = 600) {
+  try { const r = await fetch(u, { headers: A, redirect: 'follow' }); const t = await r.text();
+    console.log(`\n### ${u} -> ${r.status} ${r.url} ${t.length} car. type=${r.headers.get('content-type')}`);
+    console.log(t.slice(0, n).replace(/\s+/g, ' '));
+    const m = t.match(/__NEXT_DATA__|application\/ld\+json|centra|shopify|magento|demandware|algolia/gi); console.log('INDICES', [...new Set(m || [])].join(','));
+    return t;
+  } catch (e) { console.log(`### ${u} ERREUR ${e.message}`); }
 }
+await voir('https://www.happysocks.com/robots.txt', 2000);
+await voir('https://www.happysocks.com/sitemap.xml', 1500);
+const t = (await voir('https://www.happysocks.com/fr/', 300)) || '';
+const ld = t.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/); if (ld) console.log('LD', ld[1].slice(0, 1000));
